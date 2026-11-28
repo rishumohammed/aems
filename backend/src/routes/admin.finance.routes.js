@@ -183,6 +183,11 @@ router.put('/invoices/:id/payment-details', authenticateJWT, hasAccess, async (r
       ]
     );
 
+    // Auto-regenerate PDF asynchronously so it reflects updated amounts/status
+    invoiceService.generatePDF(req.params.id).catch(err => {
+      console.error(`Failed to auto-regenerate PDF for invoice ${req.params.id}:`, err.message);
+    });
+
     // If marked as paid, trigger certificate checks/notifications
     if (payment_status === 'paid') {
       try {

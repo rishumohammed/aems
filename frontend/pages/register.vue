@@ -300,7 +300,7 @@ const student = reactive({
   course_interest_ids: [],
   education_level: '',
   college_name: '',
-  gender: '',
+  gender: 'prefer_not_to_say',
   date_of_birth: '',
   address: ''
 });

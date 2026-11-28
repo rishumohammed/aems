@@ -396,11 +396,31 @@ const payNow = async (invoice: any) => {
   }
 };
 
-const viewPDF = (invoice: any) => {
+const viewPDF = async (invoice: any) => {
+  const config = useRuntimeConfig();
+  const baseUrl = config.public.apiBase.replace('/api', '');
+  const openPdf = (path: string) => {
+    const fullUrl = path.startsWith('http') ? path : baseUrl + path;
+    window.open(fullUrl, '_blank');
+  };
+
   if (invoice.pdf_path) {
-    window.open(invoice.pdf_path, '_blank');
-  } else {
-    alert('Invoice PDF is being generated. Please refresh in a moment.');
+    openPdf(invoice.pdf_path);
+    return;
+  }
+
+  try {
+    const res: any = await api.post(`/billing/invoices/${invoice.id}/generate-pdf`);
+    const pdfPath = res.data?.pdf_path || res.pdf_path;
+    if (pdfPath) {
+      invoice.pdf_path = pdfPath;
+      openPdf(pdfPath);
+    } else {
+      alert('Invoice PDF is being generated. Please refresh in a moment.');
+    }
+  } catch (err) {
+    console.error('Failed to generate invoice PDF:', err);
+    alert('Failed to generate invoice PDF. Please try again.');
   }
 };
 

@@ -85,6 +85,48 @@ class InvoiceService {
     return pdfUrl;
   }
 
+  /**
+   * Automatically find and generate PDFs for any invoices missing a pdf_path or missing the file on disk.
+   */
+  async generateMissingInvoicePDFs() {
+    try {
+      const [invoices] = await pool.query('SELECT id, invoice_number, pdf_path FROM invoices');
+      let generatedCount = 0;
+
+      for (const inv of invoices) {
+        let needsGen = !inv.pdf_path;
+        if (!needsGen) {
+          const cleanRel = inv.pdf_path.replace(/^\/+/, '');
+          const absPath = path.join(process.cwd(), cleanRel);
+          if (!fs.existsSync(absPath)) {
+            needsGen = true;
+          }
+        }
+
+        if (needsGen) {
+          try {
+            if (!inv.invoice_number) {
+              const num = await this.generateInvoiceNumber();
+              await pool.query('UPDATE invoices SET invoice_number = ? WHERE id = ?', [num, inv.id]);
+            }
+            await this.generatePDF(inv.id);
+            generatedCount++;
+          } catch (err) {
+            console.error(`[InvoiceAutoGen] Failed for invoice ${inv.id}:`, err.message);
+          }
+        }
+      }
+
+      if (generatedCount > 0) {
+        console.log(`[InvoiceAutoGen] Automatically generated ${generatedCount} missing invoice PDF(s).`);
+      }
+      return generatedCount;
+    } catch (err) {
+      console.error('[InvoiceAutoGen] Error scanning missing invoice PDFs:', err.message);
+      return 0;
+    }
+  }
+
   async recordPayment(invoiceId, amount, mode, reference) {
     const connection = await pool.getConnection();
     try {

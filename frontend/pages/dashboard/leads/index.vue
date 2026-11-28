@@ -345,9 +345,9 @@ const newLead = ref({
   email: '',
   phone: '',
   course_interest_ids: [] as string[],
-  education_level: '',
+  education_level: "Bachelor's Degree",
   college_name: '',
-  gender: '',
+  gender: 'prefer_not_to_say',
   date_of_birth: '',
   address: '',
   notes: ''
@@ -443,9 +443,9 @@ const submitAddLead = async () => {
       email: '', 
       phone: '', 
       course_interest_ids: [], 
-      education_level: '', 
+      education_level: educationLevels.value.includes("Bachelor's Degree") ? "Bachelor's Degree" : (educationLevels.value[0] || ''), 
       college_name: '', 
-      gender: '', 
+      gender: 'prefer_not_to_say', 
       date_of_birth: '', 
       address: '', 
       notes: '' 
@@ -471,7 +471,12 @@ onMounted(async () => {
 
     if (configRes.data?.education_levels) {
       const parsedLevels = configRes.data.education_levels.split(',').map((s: string) => s.trim()).filter(Boolean);
-      if (parsedLevels.length > 0) educationLevels.value = parsedLevels;
+      if (parsedLevels.length > 0) {
+        educationLevels.value = parsedLevels;
+        if (!parsedLevels.includes(newLead.value.education_level)) {
+          newLead.value.education_level = parsedLevels[0];
+        }
+      }
     }
   } catch (err) {
     console.error('Failed to load CRM metadata:', err);

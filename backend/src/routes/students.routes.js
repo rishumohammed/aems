@@ -2,6 +2,7 @@ import express from 'express';
 import { pool } from '../db/connection.js';
 import { v4 as uuidv4 } from 'uuid';
 import emailService from '../services/email.service.js';
+import invoiceService from '../services/invoice.service.js';
 
 const router = express.Router();
 
@@ -474,8 +475,10 @@ router.post('/:id/courses/:enrollmentId/change', async (req, res) => {
       ? parseFloat(new_price)
       : parseFloat(targetCourse.price || 0);
 
+    let targetInvId = null;
     if (invoices.length > 0) {
       const inv = invoices[0];
+      targetInvId = inv.id;
       const amountPaid = parseFloat(inv.amount_paid) || 0;
       const balanceDue = Math.max(0, targetPrice - amountPaid);
       const newPaymentStatus = balanceDue <= 0 ? 'paid' : (amountPaid > 0 ? 'partial' : 'pending');
@@ -493,15 +496,25 @@ router.post('/:id/courses/:enrollmentId/change', async (req, res) => {
       `, [new_course_id, targetPrice, targetPrice, balanceDue, balanceDue, newPaymentStatus, inv.id]);
     } else {
       if (targetPrice > 0) {
-        const invoiceId = uuidv4();
+        const createdInvoiceId = uuidv4();
+        targetInvId = createdInvoiceId;
+        const invoiceNumber = await invoiceService.generateInvoiceNumber();
         await connection.query(`
-          INSERT INTO invoices (id, student_id, course_id, amount, total_fee, amount_paid, balance_due, balance_amount, payment_mode, payment_status)
-          VALUES (?, ?, ?, ?, ?, 0, ?, ?, 'offline', 'pending')
-        `, [invoiceId, studentId, new_course_id, targetPrice, targetPrice, targetPrice, targetPrice]);
+          INSERT INTO invoices (id, invoice_number, student_id, course_id, amount, total_fee, amount_paid, balance_due, balance_amount, payment_mode, payment_status)
+          VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, 'offline', 'pending')
+        `, [createdInvoiceId, invoiceNumber, studentId, new_course_id, targetPrice, targetPrice, targetPrice, targetPrice]);
       }
     }
 
     await connection.commit();
+
+    // Auto-generate / regenerate invoice PDF asynchronously
+    if (targetInvId) {
+      invoiceService.generatePDF(targetInvId).catch(err => {
+        console.error(`Failed to auto-generate PDF for invoice ${targetInvId}:`, err.message);
+      });
+    }
+
     res.json({ message: 'Course successfully changed to ' + targetCourse.title, new_course_title: targetCourse.title });
   } catch (error) {
     await connection.rollback();
@@ -548,6 +561,12 @@ router.put('/invoices/:invoiceId/adjust-price', async (req, res) => {
     `, [newPrice, newPrice, balanceDue, balanceDue, paymentStatus, invoiceId]);
 
     await connection.commit();
+
+    // Auto-regenerate invoice PDF with adjusted price
+    invoiceService.generatePDF(invoiceId).catch(err => {
+      console.error(`Failed to auto-regenerate PDF for invoice ${invoiceId}:`, err.message);
+    });
+
     res.json({ message: 'Invoiced price adjusted successfully', new_amount: newPrice, balance_due: balanceDue, payment_status: paymentStatus });
   } catch (error) {
     await connection.rollback();

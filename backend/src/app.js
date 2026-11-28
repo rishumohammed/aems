@@ -51,6 +51,7 @@ import { errorHandler } from './middleware/error.middleware.js';
 import { initFollowupJob } from './jobs/followup-reminder.job.js';
 import { initLiveSessionJob } from './jobs/live-session-reminders.job.js';
 import { initDatabaseBackupJob } from './jobs/database-backup.job.js';
+import invoiceService from './services/invoice.service.js';
 import { initSocket } from './socket/index.js';
 import adminRoutes from './routes/admin.routes.js';
 import interviewsRoutes from './routes/interviews.routes.js';
@@ -201,6 +202,12 @@ process.on('unhandledRejection', (reason, promise) => {
 const PORT = process.env.PORT || 5000;
 httpServer.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  // Automatically generate any missing invoice PDFs in the background on startup
+  setTimeout(() => {
+    invoiceService.generateMissingInvoicePDFs().catch(e => {
+      console.error('[Startup] Missing invoice PDF generation failed:', e.message);
+    });
+  }, 5000);
 });
 
 export { app, io };

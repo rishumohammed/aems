@@ -6,6 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { authenticateJWT, authorizeRoles } from '../middleware/auth.js';
 import { pool } from '../db/connection.js';
 import { createNotification } from '../services/notification.service.js';
+import invoiceService from '../services/invoice.service.js';
 
 const router = express.Router();
 
@@ -86,10 +87,11 @@ router.post('/checkout-offline', authenticateJWT, proofUpload.single('proof'), a
 
     // Create Invoice
     const invoiceId = uuidv4();
+    const invoiceNumber = await invoiceService.generateInvoiceNumber();
     await connection.query(
-      `INSERT INTO invoices (id, student_id, course_id, amount, total_fee, amount_paid, balance_due, balance_amount, payment_mode, payment_status, payment_reference)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'offline', ?, ?)`,
-      [invoiceId, studentId, courseId, coursePrice, coursePrice, 0, coursePrice, coursePrice, 'pending', referenceNumber || null]
+      `INSERT INTO invoices (id, invoice_number, student_id, course_id, amount, total_fee, amount_paid, balance_due, balance_amount, payment_mode, payment_status, payment_reference)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'offline', ?, ?)`,
+      [invoiceId, invoiceNumber, studentId, courseId, coursePrice, coursePrice, 0, coursePrice, coursePrice, 'pending', referenceNumber || null]
     );
 
     // Create payment record with status = 'pending' (awaiting admin approval)
@@ -110,6 +112,11 @@ router.post('/checkout-offline', authenticateJWT, proofUpload.single('proof'), a
     );
 
     await connection.commit();
+
+    // Auto-generate invoice PDF asynchronously (non-blocking)
+    invoiceService.generatePDF(invoiceId).catch(err => {
+      console.error(`Failed to auto-generate PDF for offline invoice ${invoiceId}:`, err.message);
+    });
 
     // Notify student
     try {

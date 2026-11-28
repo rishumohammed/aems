@@ -30,6 +30,22 @@ router.get('/my-invoices', authenticateJWT, authorizeRoles('student'), async (re
   }
 });
 
+// Student: Generate my invoice PDF on-demand
+router.post('/invoices/:id/generate-pdf', authenticateJWT, authorizeRoles('student'), async (req, res) => {
+  try {
+    const [invoices] = await pool.query(
+      'SELECT id FROM invoices WHERE id = ? AND student_id = ?',
+      [req.params.id, req.user.id]
+    );
+    if (invoices.length === 0) return res.status(404).json({ message: 'Invoice not found' });
+
+    const pdfUrl = await invoiceService.generatePDF(req.params.id);
+    res.json({ pdf_path: pdfUrl, message: 'PDF generated successfully' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 // Student: Get my invoice payments
 router.get('/invoices/:id/payments', authenticateJWT, authorizeRoles('student'), async (req, res) => {
   try {
@@ -45,6 +61,22 @@ router.get('/invoices/:id/payments', authenticateJWT, authorizeRoles('student'),
       [req.params.id]
     );
     res.json(rows);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Student: Generate my invoice PDF on-demand
+router.post('/invoices/:id/generate-pdf', authenticateJWT, authorizeRoles('student'), async (req, res) => {
+  try {
+    const [invoices] = await pool.query(
+      'SELECT id FROM invoices WHERE id = ? AND student_id = ?',
+      [req.params.id, req.user.id]
+    );
+    if (invoices.length === 0) return res.status(404).json({ message: 'Invoice not found' });
+
+    const pdfUrl = await invoiceService.generatePDF(req.params.id);
+    res.json({ pdf_path: pdfUrl, message: 'PDF generated successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

@@ -74,9 +74,8 @@
             variant="text"
             color="error"
             title="Download Invoice PDF"
-            :href="getPdfUrl(item.pdf_path)"
-            target="_blank"
-            :disabled="!item.pdf_path"
+            :loading="generatingPdfId === item.id"
+            @click="downloadPdf(item)"
           ></v-btn>
         </div>
       </template>
@@ -250,7 +249,30 @@ const getStatusColor = (status) => {
 const getPdfUrl = (path) => {
   if (!path) return '';
   const base = config.public.apiBase.replace('/api', '');
-  return base + path;
+  return path.startsWith('http') ? path : base + path;
+};
+
+const generatingPdfId = ref(null);
+
+const downloadPdf = async (invoice) => {
+  if (invoice.pdf_path) {
+    window.open(getPdfUrl(invoice.pdf_path), '_blank');
+    return;
+  }
+  generatingPdfId.value = invoice.id;
+  try {
+    const res = await $api.post(`/admin/finance/invoices/${invoice.id}/generate-pdf`);
+    const pdfPath = res.data?.pdf_path || res.pdf_path;
+    if (pdfPath) {
+      invoice.pdf_path = pdfPath;
+      window.open(getPdfUrl(pdfPath), '_blank');
+    }
+  } catch (err) {
+    console.error('Failed to generate invoice PDF:', err);
+    alert('Failed to generate invoice PDF');
+  } finally {
+    generatingPdfId.value = null;
+  }
 };
 
 const openPaymentModal = (invoice) => {

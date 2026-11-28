@@ -2,6 +2,7 @@ import { pool } from '../db/connection.js';
 import { v4 as uuidv4 } from 'uuid';
 import bcrypt from 'bcryptjs';
 import emailService from './email.service.js';
+import invoiceService from './invoice.service.js';
 import { createNotification } from './notification.service.js';
 
 class EnrollmentService {
@@ -214,6 +215,7 @@ class EnrollmentService {
 
       // 3. Create Invoice
       const invoiceId = uuidv4();
+      const invoiceNumber = await invoiceService.generateInvoiceNumber();
       const amount = pricing.amount;
       const amountPaid = payment.amountPaid || 0;
       const balanceDue = amount - amountPaid;
@@ -221,9 +223,9 @@ class EnrollmentService {
       const invoicePaymentMode = (payment.mode === 'online' || payment.mode === 'offline') ? payment.mode : 'online';
 
       await connection.query(
-        `INSERT INTO invoices (id, student_id, course_id, amount, total_fee, amount_paid, balance_due, balance_amount, payment_mode, payment_status, gateway_order_id) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [invoiceId, studentId, courseId, amount, amount, amountPaid, balanceDue, balanceDue, invoicePaymentMode, paymentStatus, payment.gatewayOrderId || null]
+        `INSERT INTO invoices (id, invoice_number, student_id, course_id, amount, total_fee, amount_paid, balance_due, balance_amount, payment_mode, payment_status, gateway_order_id) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [invoiceId, invoiceNumber, studentId, courseId, amount, amount, amountPaid, balanceDue, balanceDue, invoicePaymentMode, paymentStatus, payment.gatewayOrderId || null]
       );
 
       // 4. Record Payment Transaction
@@ -247,6 +249,11 @@ class EnrollmentService {
       }
 
       await connection.commit();
+
+      // Auto-generate invoice PDF asynchronously (non-blocking)
+      invoiceService.generatePDF(invoiceId).catch(err => {
+        console.error(`Failed to auto-generate PDF for enrollment invoice ${invoiceId}:`, err.message);
+      });
 
       // Send Enrollment & Payment Notifications
       try {

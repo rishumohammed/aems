@@ -306,9 +306,9 @@ const formData = ref({
   email: '',
   phone: '',
   course_interest_ids: [],
-  education_level: '',
+  education_level: "Bachelor's Degree",
   college_name: '',
-  gender: '',
+  gender: 'prefer_not_to_say',
   date_of_birth: '',
   address: '',
   message: ''
@@ -321,7 +321,12 @@ const educationLevels = ref(['High School', 'Diploma', "Bachelor's Degree", "Mas
 useFetch(`${config.public.apiBase}/public/config`).then((res) => {
   if (res.data.value?.education_levels) {
     const parsed = res.data.value.education_levels.split(',').map((s) => s.trim()).filter(Boolean);
-    if (parsed.length > 0) educationLevels.value = parsed;
+    if (parsed.length > 0) {
+      educationLevels.value = parsed;
+      if (!parsed.includes(formData.value.education_level)) {
+        formData.value.education_level = parsed[0];
+      }
+    }
   }
 });
 
