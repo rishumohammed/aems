@@ -3,6 +3,8 @@ import { pool } from '../db/connection.js';
 import { createNotification } from '../services/notification.service.js';
 import dayjs from 'dayjs';
 
+const remindedSessionKeys = new Set();
+
 export const initLiveSessionJob = () => {
   // Run every 5 minutes
   cron.schedule('*/5 * * * *', async () => {
@@ -10,8 +12,6 @@ export const initLiveSessionJob = () => {
     
     try {
       // Find sessions starting in the next 30-35 minutes that haven't been reminded yet
-      // (Using a status or a flag to prevent multiple reminders would be better, 
-      // but for now we'll check based on the time window)
       
       const now = dayjs();
       const thirtyMinsLater = now.add(30, 'minute');
@@ -27,6 +27,9 @@ export const initLiveSessionJob = () => {
       `, [thirtyMinsLater.format('YYYY-MM-DD HH:mm:ss'), thirtyFiveMinsLater.format('YYYY-MM-DD HH:mm:ss')]);
 
       for (const session of sessions) {
+        const key = `${session.id}_${session.scheduled_at}`;
+        if (remindedSessionKeys.has(key)) continue;
+        remindedSessionKeys.add(key);
         console.log(`Sending reminders for live session: ${session.title}`);
         
         // Get enrolled students

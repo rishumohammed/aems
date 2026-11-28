@@ -78,11 +78,20 @@ class EmailService {
   }
 
   async sendEmail({ to, subject, html, htmlContent, text, sender }) {
+    if (!to) {
+      console.warn('EmailService: Skipping email send — no recipient provided.');
+      return { success: false, error: 'No recipient email provided' };
+    }
     await this.init();
 
-    const recipientList = Array.isArray(to)
-      ? to.map(r => (typeof r === 'string' ? r : r.email))
-      : [typeof to === 'string' ? to : to.email];
+    const recipientList = (Array.isArray(to) ? to : [to])
+      .map(r => (typeof r === 'string' ? r : r?.email))
+      .filter(Boolean);
+
+    if (recipientList.length === 0) {
+      console.warn('EmailService: Skipping email send — empty recipient list.');
+      return { success: false, error: 'Empty recipient list' };
+    }
 
     const formattedFrom = this.formatSender(sender);
     const contentHtml = html || htmlContent || '';
