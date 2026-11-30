@@ -8,6 +8,7 @@ import { pool } from '../db/connection.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import certificateService from '../services/certificate.service.js';
+import { buildFrontendUrl } from '../utils/url.js';
 
 function safeParseJSON(jsonStr, fallback = []) {
   if (!jsonStr) return fallback;
@@ -818,7 +819,7 @@ router.get('/attempts/:id/certificate', async (req, res) => {
        .text(`Awarded on ${completedDate}`, 0, 435, { align: 'center' });
 
     // QR Code for verification
-    const portalUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/public-exams`;
+    const portalUrl = buildFrontendUrl('/public-exams');
     const qrBuffer = await QRCode.toBuffer(portalUrl, { width: 90, margin: 1 });
     doc.image(qrBuffer, 690, 435, { width: 75 });
     doc.fontSize(8).font('Helvetica').fillColor('#999999')

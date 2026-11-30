@@ -1,4 +1,5 @@
 import { ConfigService } from './config.service.js';
+import { buildFrontendUrl } from '../utils/url.js';
 
 class ResendEmailService {
   constructor() {
@@ -218,7 +219,7 @@ class ResendEmailService {
       ? `Company: ${registration.organization}`
       : `Institution: ${registration.organization}`;
 
-    const joinLink = event.meet_link || `${process.env.FRONTEND_URL || 'http://localhost:3000'}/events`;
+    const joinLink = event.meet_link || buildFrontendUrl('/events');
 
     try {
       const emailTemplateService = (await import('./email-template.service.js')).default;
@@ -364,7 +365,7 @@ class ResendEmailService {
       minute: '2-digit'
     })} IST`;
 
-    const joinLink = event.meet_link || `${process.env.FRONTEND_URL || 'http://localhost:3000'}/events`;
+    const joinLink = event.meet_link || buildFrontendUrl('/events');
 
     try {
       const emailTemplateService = (await import('./email-template.service.js')).default;

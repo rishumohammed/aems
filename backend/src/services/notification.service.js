@@ -2,6 +2,7 @@ import { pool } from '../db/connection.js';
 import { v4 as uuidv4 } from 'uuid';
 import { getIO } from '../socket/index.js';
 import emailService from './email.service.js';
+import { buildFrontendUrl } from '../utils/url.js';
 import dotenv from 'dotenv';
 
 dotenv.config({ path: '../../.env' });
@@ -37,7 +38,7 @@ export const createNotification = async ({ userId, type, title, message, body, l
           html: `<div style="font-family: sans-serif;">
             <h2>${title}</h2>
             <p>${finalMessage}</p>
-            ${link ? `<a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}${link}" style="display: inline-block; padding: 10px 20px; background: #007AFF; color: white; text-decoration: none; border-radius: 5px;">View Details</a>` : ''}
+            ${link ? `<a href="${buildFrontendUrl(link)}" style="display: inline-block; padding: 10px 20px; background: #007AFF; color: white; text-decoration: none; border-radius: 5px;">View Details</a>` : ''}
           </div>`
         });
       }

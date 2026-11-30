@@ -4,6 +4,7 @@ import { pool } from '../db/connection.js';
 import { authenticateJWT, authorizeRoles, requirePermission } from '../middleware/auth.js';
 import emailService from '../services/email.service.js';
 import { createNotification } from '../services/notification.service.js';
+import { buildFrontendUrl } from '../utils/url.js';
 import { calculateJobMatch, getJobMatchedCandidates } from '../services/jobMatching.service.js';
 
 const router = express.Router();
@@ -188,7 +189,7 @@ router.put('/jobs/:id/approve', authenticateJWT, hasAccess, async (req, res) => 
             variables: {
               '{{NAME}}': jobs[0].name || 'Employer',
               '{{JOB_TITLE}}': jobs[0].title,
-              '{{PORTAL_URL}}': `${process.env.FRONTEND_URL || 'http://localhost:3000'}/dashboard/employer/jobs`
+              '{{PORTAL_URL}}': buildFrontendUrl('/dashboard/employer/jobs')
             },
             fallbackSubject: `✅ Your Job Listing is Live: ${jobs[0].title}`,
             fallbackHtml: `<p>Hello ${jobs[0].name},</p><p>Your job listing for <strong>${jobs[0].title}</strong> has been approved and is now live on our board.</p>`
@@ -223,7 +224,7 @@ router.put('/jobs/:id/reject', authenticateJWT, hasAccess, async (req, res) => {
               '{{NAME}}': jobs[0].name || 'Employer',
               '{{JOB_TITLE}}': jobs[0].title,
               '{{REASON}}': reason || 'No reason provided',
-              '{{PORTAL_URL}}': `${process.env.FRONTEND_URL || 'http://localhost:3000'}/dashboard/employer/jobs`
+              '{{PORTAL_URL}}': buildFrontendUrl('/dashboard/employer/jobs')
             },
             fallbackSubject: `❌ Your Job Listing requires revisions: ${jobs[0].title}`,
             fallbackHtml: `<p>Hello ${jobs[0].name},</p><p>Your job listing for <strong>${jobs[0].title}</strong> could not be approved.</p><p><strong>Reason:</strong> ${reason}</p><p>Please edit your draft and resubmit.</p>`

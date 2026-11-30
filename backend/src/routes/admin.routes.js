@@ -6,6 +6,7 @@ import { authenticateJWT, authorizeRoles } from '../middleware/auth.js';
 import { createNotification } from '../services/notification.service.js';
 import emailService from '../services/email.service.js';
 import enrollmentService from '../services/enrollment.service.js';
+import { buildFrontendUrl } from '../utils/url.js';
 
 const router = express.Router();
 
@@ -435,7 +436,7 @@ router.patch('/tutor-approve/:id', async (req, res) => {
               variables: {
                 '{{NAME}}': tutor.name,
                 '{{ADMIN_NOTES}}': notes || '',
-                '{{DASHBOARD_URL}}': `${process.env.FRONTEND_URL || 'http://localhost:3000'}/dashboard/tutor`
+                '{{DASHBOARD_URL}}': buildFrontendUrl('/dashboard/tutor')
               },
               fallbackSubject: '🎉 Your Tutor Application has been Approved — Brixify',
               fallbackHtml: `
@@ -454,7 +455,7 @@ router.patch('/tutor-approve/:id', async (req, res) => {
                   </ul>
                   ${notes ? `<p style="background:#f0fdf4; padding:12px; border-radius:8px; border-left:4px solid #10b981;"><strong>Admin Notes:</strong> ${notes}</p>` : ''}
                   <div style="text-align: center; margin: 32px 0;">
-                    <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/dashboard/tutor" style="display: inline-block; padding: 14px 32px; background: #4f46e5; color: #fff; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">Go to Tutor Dashboard</a>
+                    <a href="${buildFrontendUrl('/dashboard/tutor')}" style="display: inline-block; padding: 14px 32px; background: #4f46e5; color: #fff; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">Go to Tutor Dashboard</a>
                   </div>
                   <p style="font-size: 13px; color: #64748b;">Welcome aboard, and we look forward to your contributions to Brixify!</p>
                 </div>

@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { pool } from '../db/connection.js';
 import { authenticateJWT, authorizeRoles, requirePermission } from '../middleware/auth.js';
 import emailService from '../services/email.service.js';
+import { buildFrontendUrl } from '../utils/url.js';
 
 const router = express.Router();
 
@@ -95,7 +96,7 @@ router.post('/', authenticateJWT, authorizeRoles('super_admin'), async (req, res
           '{{NAME}}': name,
           '{{ROLE}}': role,
           '{{TEMPORARY_PASSWORD}}': plainPassword,
-          '{{LOGIN_URL}}': `${process.env.FRONTEND_URL || 'http://localhost:3000'}/login`
+          '{{LOGIN_URL}}': buildFrontendUrl('/login')
         },
         fallbackSubject: 'Your System Account has been created',
         fallbackHtml: `

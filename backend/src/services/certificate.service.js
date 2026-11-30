@@ -5,6 +5,7 @@ import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { pool } from '../db/connection.js';
 import { generateCertNumber } from '../utils/certNumber.js';
+import { buildFrontendUrl } from '../utils/url.js';
 // import { sendEmail } from './email.service.js'; // Assuming you have an email service
 // import { createNotification } from './notification.service.js'; // Assuming you have notifications
 
@@ -143,7 +144,7 @@ class CertificateService {
 
         // QR Code
         // Assuming your public verification URL is standard
-        const verifyUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/verify-certificate?id=${certNumber}`;
+        const verifyUrl = buildFrontendUrl(`/verify-certificate?id=${certNumber}`);
         const qrBuffer = await QRCode.toBuffer(verifyUrl, { width: 100, margin: 1 });
         doc.image(qrBuffer, 680, 450, { width: 80 });
 
@@ -583,7 +584,7 @@ class CertificateService {
            .text(`Awarded on ${completedDate}`, 0, 435, { align: 'center' });
 
         // QR Code for verification
-        const portalUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/public-exams`;
+        const portalUrl = buildFrontendUrl('/public-exams');
         const qrBuffer = await QRCode.toBuffer(portalUrl, { width: 90, margin: 1 });
         doc.image(qrBuffer, 690, 435, { width: 75 });
         doc.fontSize(8).font('Helvetica').fillColor('#999999')

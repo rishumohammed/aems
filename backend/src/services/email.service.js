@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { getFrontendUrl, buildFrontendUrl } from '../utils/url.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -179,7 +180,7 @@ class EmailService {
 
   async sendPasswordResetEmail(email, token) {
     try {
-      const resetLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${token}`;
+      const resetLink = buildFrontendUrl(`/reset-password?token=${token}`);
       const emailTemplateService = (await import('./email-template.service.js')).default;
 
       const fallbackHtml = `
@@ -215,7 +216,7 @@ class EmailService {
   async sendWelcomeEmail(student, credentials, courseName) {
     try {
       const emailTemplateService = (await import('./email-template.service.js')).default;
-      const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/login`;
+      const loginUrl = buildFrontendUrl('/login');
 
       let fallbackHtml = '';
       try {
@@ -252,7 +253,7 @@ class EmailService {
       
       if (certificateDetails && certificateDetails.pdfUrl) {
         certText = 'Your certificate of completion has been generated and is now available for download.';
-        const fullPdfUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}${certificateDetails.pdfUrl}`;
+        const fullPdfUrl = buildFrontendUrl(certificateDetails.pdfUrl);
         certButton = `<a href="${fullPdfUrl}" target="_blank" class="btn">Download Certificate</a>`;
       }
 
@@ -263,7 +264,7 @@ class EmailService {
         initials = initials.toUpperCase();
         
         if (student.avatar_url) {
-          const fullAvatarUrl = student.avatar_url.startsWith('http') ? student.avatar_url : `${process.env.FRONTEND_URL || 'http://localhost:3000'}${student.avatar_url}`;
+          const fullAvatarUrl = buildFrontendUrl(student.avatar_url);
           profilePicHtml = `<img src="${fullAvatarUrl}" alt="Profile Picture" style="width: 80px; height: 80px; border-radius: 50%; border: 4px solid #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-bottom: 20px; object-fit: cover;">`;
         } else {
           profilePicHtml = `<div style="width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, #4f46e5, #ec4899); color: #ffffff; font-size: 32px; font-weight: bold; line-height: 80px; text-align: center; border: 4px solid #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin: 0 auto 20px auto;">${initials}</div>`;
@@ -286,7 +287,7 @@ class EmailService {
           '{{COMPLETION_DATE}}': dateStr,
           '{{CERTIFICATE_TEXT}}': certText,
           '{{CERTIFICATE_BUTTON}}': certButton,
-          '{{FRONTEND_URL}}': process.env.FRONTEND_URL || 'http://localhost:3000'
+          '{{FRONTEND_URL}}': getFrontendUrl()
         },
         fallbackSubject: `Congratulations on Completing ${courseName}! 🎉`,
         fallbackHtml
@@ -299,7 +300,7 @@ class EmailService {
   async sendPlacementEmail(student, jobTitle, companyName) {
     try {
       const emailTemplateService = (await import('./email-template.service.js')).default;
-      const portalUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/dashboard/placements`;
+      const portalUrl = buildFrontendUrl('/dashboard/placements');
 
       const fallbackHtml = `
         <div style="font-family: sans-serif; padding: 20px; color: #333; max-width: 600px; margin: auto; border: 1px solid #eee; border-radius: 12px;">
