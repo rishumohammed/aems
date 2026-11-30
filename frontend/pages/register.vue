@@ -254,14 +254,26 @@
     </v-container>
 
     <!-- Success Dialog -->
-    <v-dialog v-model="successDialog" max-width="440" persistent>
+    <v-dialog v-model="successDialog" max-width="460" persistent>
       <v-card rounded="xl" class="pa-8 text-center">
-        <v-icon color="success" size="80" class="mb-4">mdi-check-circle-outline</v-icon>
-        <h2 class="text-h5 font-weight-black mb-2">{{ successDialogTitle }}</h2>
-        <p class="text-body-1 text-grey mb-6">{{ successMessage }}</p>
-        <div v-if="roleTab === 'student'" class="d-flex flex-column ga-2">
-          <v-btn color="primary" block rounded="pill" size="large" @click="navigateTo('/courses')">Explore Courses</v-btn>
-          <v-btn variant="text" block rounded="pill" size="large" @click="navigateTo('/')">Back to Home</v-btn>
+        <v-icon color="success" size="64" class="mb-4">mdi-check-circle</v-icon>
+        <h2 class="text-h5 font-weight-bold mb-2">{{ successDialogTitle }}</h2>
+        <p class="text-body-1 text-medium-emphasis mb-6">{{ successMessage }}</p>
+        <div v-if="roleTab === 'student'" class="d-flex flex-column ga-3">
+          <v-btn
+            :href="waLink"
+            target="_blank"
+            color="#25D366"
+            class="text-white px-8 font-weight-bold"
+            size="large"
+            rounded="lg"
+            prepend-icon="mdi-whatsapp"
+          >
+            Chat with us on WhatsApp
+          </v-btn>
+          <v-btn variant="text" block rounded="pill" size="small" color="grey" @click="navigateTo('/')">
+            Back to Home
+          </v-btn>
         </div>
         <v-btn v-else color="primary" block rounded="pill" size="large" @click="navigateTo('/login')">Go to Login</v-btn>
       </v-card>
@@ -280,6 +292,8 @@ const instituteName = useState('instituteName');
 const appLogo = useState('appLogo');
 
 const api = useApi();
+const { generateWALink } = useWhatsApp();
+const waLink = ref('');
 const roleTab = ref('student');
 const loading = ref(false);
 const errorMessage = ref('');
@@ -370,8 +384,12 @@ const handleStudentRegister = async () => {
       address: student.address,
       notes: 'Registered via public website student form'
     });
-    successDialogTitle.value = 'Registration Received!';
-    successMessage.value = data?.message || 'Thank you for registering! Our academic admissions team will review your application and contact you shortly to complete your enrollment.';
+    successDialogTitle.value = 'Thank You!';
+    successMessage.value = "We've received your inquiry. Our team will contact you shortly.";
+    waLink.value = generateWALink(
+      student.phone,
+      'Hi, I just submitted an enquiry on Brix Certifications and would like to know more.'
+    );
     successDialog.value = true;
   } catch (err) {
     errorMessage.value = err.response?.data?.message || 'Registration failed. Please check your details and try again.';
