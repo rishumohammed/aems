@@ -7,7 +7,6 @@
       </div>
       <div class="d-flex gap-3" v-if="authStore.userRole !== 'finance_staff'">
         <v-btn variant="outlined" rounded="lg" prepend-icon="mdi-file-import-outline">Import CSV</v-btn>
-        <v-btn color="primary" variant="tonal" rounded="lg" prepend-icon="mdi-account-plus" @click="showAddModal = true">Add Student</v-btn>
         <v-btn color="primary" rounded="lg" prepend-icon="mdi-plus" @click="enrollModal = true">Enroll Student</v-btn>
       </div>
     </div>

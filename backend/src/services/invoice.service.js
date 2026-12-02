@@ -6,18 +6,30 @@ import { generateInvoicePDF } from '../utils/pdf-generator.js';
 import { createNotification } from './notification.service.js';
 
 class InvoiceService {
-  async generateInvoiceNumber() {
+  async generateInvoiceNumber(connection = pool) {
     const now = new Date();
     const yearMonth = now.getFullYear().toString() + (now.getMonth() + 1).toString().padStart(2, '0');
-    
-    // Get count of invoices for this month to generate sequential number
-    const [rows] = await pool.query(
-      `SELECT COUNT(*) as count FROM invoices WHERE invoice_number LIKE ?`,
-      [`INV-${yearMonth}-%`]
+    const prefix = `INV-${yearMonth}-`;
+
+    // Find the highest existing sequence number for this month so deleted/gapped invoices don't cause duplicates
+    const [rows] = await connection.query(
+      `SELECT invoice_number FROM invoices
+       WHERE invoice_number LIKE ?
+       ORDER BY CAST(SUBSTRING_INDEX(invoice_number, '-', -1) AS UNSIGNED) DESC
+       LIMIT 1`,
+      [`${prefix}%`]
     );
-    
-    const nextNum = (rows[0].count + 1).toString().padStart(4, '0');
-    return `INV-${yearMonth}-${nextNum}`;
+
+    let nextNum = 1;
+    if (rows.length > 0 && rows[0].invoice_number) {
+      const parts = rows[0].invoice_number.split('-');
+      const lastNum = parseInt(parts[parts.length - 1], 10);
+      if (!isNaN(lastNum)) {
+        nextNum = lastNum + 1;
+      }
+    }
+
+    return `${prefix}${String(nextNum).padStart(4, '0')}`;
   }
 
   async createInvoice(studentId, courseId, amount) {

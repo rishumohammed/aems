@@ -10,6 +10,16 @@
       </v-toolbar>
 
       <v-card-text class="pa-6">
+        <v-alert
+          v-if="errorMessage"
+          type="error"
+          variant="tonal"
+          class="mb-4"
+          closable
+          @click:close="errorMessage = ''"
+        >
+          {{ errorMessage }}
+        </v-alert>
         <v-form ref="form" v-model="isValid">
           <!-- Student Search -->
           <v-autocomplete
@@ -178,6 +188,7 @@ const isOpen = computed({
 const api = useApi();
 const isValid = ref(false);
 const submitting = ref(false);
+const errorMessage = ref('');
 const loadingStudents = ref(false);
 const loadingCourses = ref(false);
 
@@ -230,12 +241,15 @@ const fetchData = async () => {
   loadingCourses.value = true;
   try {
     const [studentsResponse, coursesResponse] = await Promise.all([
-      api.get('/admin/users?role=student'),
+      api.get('/admin/users?role=student')
+        .catch(() => api.get('/admin/students?limit=1000')),
       api.get('/admin/courses')
         .catch(() => api.get('/lms/courses'))
         .catch(() => api.get('/public/courses?all=true&limit=1000'))
     ]);
-    students.value = studentsResponse.data || [];
+    students.value = Array.isArray(studentsResponse.data)
+      ? studentsResponse.data
+      : (studentsResponse.data?.students || []);
     const courseList = Array.isArray(coursesResponse.data)
       ? coursesResponse.data
       : (coursesResponse.data?.courses || coursesResponse || []);
@@ -263,19 +277,35 @@ const onCourseSelect = (ids) => {
   amountPaid.value = totalPrice;
 };
 
+const resetForm = () => {
+  errorMessage.value = '';
+  selectedStudentId.value = props.initialStudentId;
+  selectedCourseIds.value = props.initialCourseId ? [props.initialCourseId] : [];
+  selectedCourses.value = [];
+  price.value = 0;
+  discountAmount.value = 0;
+  paymentMode.value = 'cash';
+  offlineStatus.value = 'full';
+  amountPaid.value = 0;
+  reference.value = '';
+  notes.value = '';
+};
+
 const close = () => {
+  resetForm();
   emit('update:modelValue', false);
 };
 
 const submit = async () => {
   submitting.value = true;
+  errorMessage.value = '';
   try {
     const payload = {
       student_id: selectedStudentId.value,
       course_ids: selectedCourseIds.value,
-      price: parseFloat(finalPrice.value),
+      price: parseFloat(finalPrice.value) || 0,
       payment_mode: paymentMode.value,
-      amount_paid: parseFloat(amountPaid.value),
+      amount_paid: parseFloat(amountPaid.value) || 0,
       reference: reference.value,
       notes: notes.value
     };
@@ -285,6 +315,10 @@ const submit = async () => {
     close();
   } catch (error) {
     console.error('Manual enrollment failed:', error);
+    const msg = error.response?.data?.message;
+    errorMessage.value = msg === 'ALREADY_ENROLLED'
+      ? 'Student is already enrolled in one or more of the selected courses.'
+      : (msg || 'Manual enrollment failed. Please check your permissions and try again.');
   } finally {
     submitting.value = false;
   }
@@ -294,28 +328,41 @@ watch(() => props.initialStudentId, (newId) => {
   selectedStudentId.value = newId;
 });
 
-watch(selectedStudentId, async (newId) => {
-  if (newId) {
-    loadingStudentCourses.value = true;
-    try {
-      const { data } = await api.get(`/admin/students/${newId}/courses`);
-      studentEnrolledCourseIds.value = data.map(c => c.id);
-      
-      // Remove any selected courses that the student is already enrolled in
-      selectedCourseIds.value = selectedCourseIds.value.filter(id => !studentEnrolledCourseIds.value.includes(id));
-      if (selectedCourseIds.value.length !== selectedCourses.value.length) {
-        onCourseSelect(selectedCourseIds.value);
-      }
-    } catch (e) {
-      console.error(e);
-      studentEnrolledCourseIds.value = [];
-    } finally {
-      loadingStudentCourses.value = false;
-    }
-  } else {
+const fetchStudentCourses = async (studentId) => {
+  if (!studentId) {
     studentEnrolledCourseIds.value = [];
+    return;
   }
+  loadingStudentCourses.value = true;
+  try {
+    const { data } = await api.get(`/admin/students/${studentId}/courses`);
+    studentEnrolledCourseIds.value = (Array.isArray(data) ? data : []).map(c => c.course_id || c.id);
+
+    // Remove any selected courses that the student is already enrolled in
+    selectedCourseIds.value = selectedCourseIds.value.filter(id => !studentEnrolledCourseIds.value.includes(id));
+    if (selectedCourseIds.value.length !== selectedCourses.value.length) {
+      onCourseSelect(selectedCourseIds.value);
+    }
+  } catch (e) {
+    console.error(e);
+    studentEnrolledCourseIds.value = [];
+  } finally {
+    loadingStudentCourses.value = false;
+  }
+};
+
+watch(selectedStudentId, (newId) => {
+  fetchStudentCourses(newId);
 }, { immediate: true });
+
+watch(isOpen, (open) => {
+  if (open) {
+    errorMessage.value = '';
+    if (selectedStudentId.value) {
+      fetchStudentCourses(selectedStudentId.value);
+    }
+  }
+});
 
 watch(() => props.initialCourseId, (newId) => {
   selectedCourseIds.value = newId ? [newId] : [];

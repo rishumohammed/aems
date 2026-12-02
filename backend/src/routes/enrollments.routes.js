@@ -214,6 +214,9 @@ router.post('/manual', authenticateJWT, authorizeRoles('super_admin', 'crm_agent
 
     res.json({ message: 'Manual enrollment successful', results });
   } catch (error) {
+    if (error.message === 'ALREADY_ENROLLED') {
+      return res.status(400).json({ message: 'Student is already enrolled in one or more of the selected courses.' });
+    }
     res.status(500).json({ message: error.message });
   }
 });

@@ -94,7 +94,7 @@
 
     <!-- Modals -->
     <EditProfileModal v-model="editModal" :student="student" @save="fetchStudent" />
-    <ManualEnrollModal v-model="enrollModal" :initial-student-id="student.id" @success="fetchEnrollments" />
+    <ManualEnrollModal v-model="enrollModal" :initial-student-id="student?.id" @success="onCoursesRefresh" />
   </v-container>
   
   <div v-else-if="loading" class="d-flex align-center justify-center h-screen">

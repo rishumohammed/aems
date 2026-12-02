@@ -215,7 +215,7 @@ class EnrollmentService {
 
       // 3. Create Invoice
       const invoiceId = uuidv4();
-      const invoiceNumber = await invoiceService.generateInvoiceNumber();
+      const invoiceNumber = await invoiceService.generateInvoiceNumber(connection);
       const amount = pricing.amount;
       const amountPaid = payment.amountPaid || 0;
       const balanceDue = amount - amountPaid;
