@@ -175,6 +175,30 @@
 
           <!-- Email Tab -->
           <div v-if="activeTab[0] === 'email'" class="fade-in">
+            <div class="d-flex align-center justify-space-between mb-6 pa-5 rounded-xl border" style="background: var(--v-theme-surface, #fff);">
+              <div>
+                <div class="text-subtitle-1 font-weight-bold">Enable Email Sending</div>
+                <div class="text-caption text-secondary">Master switch to enable or pause all outgoing emails across the platform. Individual emails can also be toggled in Email Templates.</div>
+              </div>
+              <v-switch
+                v-model="form.email_sending_enabled"
+                color="primary"
+                hide-details
+                class="flex-grow-0"
+              ></v-switch>
+            </div>
+
+            <v-alert
+              v-if="!form.email_sending_enabled"
+              type="warning"
+              variant="tonal"
+              density="comfortable"
+              rounded="lg"
+              class="mb-6"
+            >
+              Outgoing emails are currently <strong>paused</strong>. No transactional or notification emails will be dispatched until you re-enable this setting.
+            </v-alert>
+
             <h2 class="text-h6 font-weight-bold mb-2">Email Settings (Resend REST API)</h2>
             <div class="mb-6 text-body-2 text-medium-emphasis">
               Configure <b>Resend REST API</b> for fast, reliable transactional email delivery across all LMS notifications, student credentials, password resets, course certificates, and event registrations. You can also configure your API Key in your <b>.env</b> file as <code>RESEND_API_KEY</code>, or save it directly below.
@@ -805,6 +829,7 @@ const fetchData = async () => {
     configMap.course_show_students = configMap.course_show_students === 'true' || configMap.course_show_students === '1';
     configMap.ad_popup_enabled = configMap.ad_popup_enabled === 'true' || configMap.ad_popup_enabled === '1';
     configMap.online_payments_enabled = configMap.online_payments_enabled === undefined ? true : (configMap.online_payments_enabled === 'true' || configMap.online_payments_enabled === '1');
+    configMap.email_sending_enabled = configMap.email_sending_enabled === undefined ? true : (configMap.email_sending_enabled === 'true' || configMap.email_sending_enabled === '1');
     
     // Normalize Resend email fields with fallback to legacy brevo_* and smtp_* keys
     const resendKey = configMap.resend_api_key || configMap.brevo_api_key || configMap.smtp_pass || '';
@@ -937,6 +962,7 @@ const save = async () => {
     payload.course_show_students = payload.course_show_students ? 'true' : 'false';
     payload.ad_popup_enabled = payload.ad_popup_enabled ? 'true' : 'false';
     payload.online_payments_enabled = payload.online_payments_enabled ? 'true' : 'false';
+    payload.email_sending_enabled = payload.email_sending_enabled ? 'true' : 'false';
 
     // Synchronize Resend keys with brevo_* and smtp_* keys for seamless compatibility
     if (payload.resend_api_key) {

@@ -129,6 +129,13 @@ export const AdminEmailTemplatesController = {
         variables
       });
 
+      if (result && result.disabled) {
+        return res.status(400).json({
+          message: 'Email sending is currently disabled in settings. Enable it to send test emails.',
+          disabled: true
+        });
+      }
+
       if (result && result.simulated) {
         return res.json({
           message: `Resend is currently simulated (no API key). Test email was logged to backend console for ${targetEmail}.`,

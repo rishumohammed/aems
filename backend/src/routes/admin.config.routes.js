@@ -77,6 +77,12 @@ router.post('/test-email', authenticateJWT, authorizeRoles('super_admin'), async
     const recipient = req.body.recipient || req.user?.email || 'admin@aems.local';
     const result = await emailService.sendTestEmail(recipient);
 
+    if (result && result.disabled) {
+      return res.status(400).json({
+        message: 'Email sending is currently disabled in settings. Enable it to send test emails.'
+      });
+    }
+
     if (result && result.simulated) {
       return res.json({
         message: `Resend is in simulation mode (no API key set). Test email logged to backend console for ${recipient}.`

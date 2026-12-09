@@ -8,6 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 class EmailService {
   constructor() {
     this.ready = false;
+    this.enabled = true;
     this.apiKey = null;
     this.fromEmail = null;
     this.fromName = null;
@@ -18,10 +19,16 @@ class EmailService {
     let apiKey = process.env.RESEND_API_KEY || process.env.BREVO_API_KEY;
     let fromEmail = process.env.RESEND_FROM_EMAIL || process.env.RESEND_FROM || process.env.BREVO_FROM_EMAIL || process.env.SMTP_FROM || 'noreply@brixify.online';
     let fromName = process.env.RESEND_FROM_NAME || process.env.BREVO_FROM_NAME || 'Brix Certifications';
+    let enabled = true;
 
     // Try to load from database config (checks resend_* keys first, falls back to brevo_* and smtp_* keys)
     try {
       const { ConfigService } = await import('./config.service.js');
+
+      const enabledCfg = await ConfigService.getByKey('email_sending_enabled');
+      if (enabledCfg && (enabledCfg.value === 'false' || enabledCfg.value === '0')) {
+        enabled = false;
+      }
       
       const dbKey = (await ConfigService.getByKey('resend_api_key', false)) ||
                     (await ConfigService.getByKey('brevo_api_key', false)) ||
@@ -46,6 +53,8 @@ class EmailService {
     } catch (e) {
       console.warn('EmailService: Failed to load email config from database:', e.message);
     }
+
+    this.enabled = enabled;
 
     if (apiKey && apiKey.trim() !== '') {
       this.ready = true;
@@ -92,6 +101,11 @@ class EmailService {
     if (recipientList.length === 0) {
       console.warn('EmailService: Skipping email send — empty recipient list.');
       return { success: false, error: 'Empty recipient list' };
+    }
+
+    if (!this.enabled) {
+      console.log(`EmailService: Email sending is disabled in Admin Settings — skipping email "${subject}" to ${recipientList.join(', ')}.`);
+      return { skipped: true, disabled: true, success: true };
     }
 
     const formattedFrom = this.formatSender(sender);

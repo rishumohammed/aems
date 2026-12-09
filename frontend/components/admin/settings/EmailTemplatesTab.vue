@@ -28,6 +28,44 @@
       </div>
     </div>
 
+    <!-- Master Email Sending Toggle -->
+    <v-card variant="outlined" class="rounded-xl pa-4 mb-6 bg-surface border-surface">
+      <div class="d-flex align-center justify-space-between gap-4">
+        <div class="d-flex align-center gap-3">
+          <v-avatar :color="emailSendingEnabled ? 'success' : 'warning'" variant="tonal" size="40">
+            <v-icon>{{ emailSendingEnabled ? 'mdi-email-check-outline' : 'mdi-email-off-outline' }}</v-icon>
+          </v-avatar>
+          <div>
+            <div class="text-subtitle-2 font-weight-bold">
+              Master Email Sending
+              <v-chip
+                size="x-small"
+                :color="emailSendingEnabled ? 'success' : 'warning'"
+                variant="tonal"
+                class="ml-2 font-weight-bold"
+              >
+                {{ emailSendingEnabled ? 'Enabled' : 'Paused' }}
+              </v-chip>
+            </div>
+            <div class="text-caption text-secondary">
+              {{ emailSendingEnabled
+                ? 'Emails are active. Individual templates can still be enabled or disabled below.'
+                : 'All outgoing emails are paused across the platform. Enable this switch to resume sending.' }}
+            </div>
+          </div>
+        </div>
+        <v-switch
+          :model-value="emailSendingEnabled"
+          color="success"
+          hide-details
+          inset
+          :loading="togglingGlobalEmail"
+          class="flex-grow-0 ma-0"
+          @update:model-value="toggleGlobalEmailSending"
+        ></v-switch>
+      </div>
+    </v-card>
+
     <!-- Filter Category Controls -->
     <v-card variant="outlined" class="rounded-xl pa-3 pa-sm-4 mb-6 bg-surface border-surface">
       <div class="d-flex flex-wrap gap-2 align-center">
@@ -126,7 +164,7 @@
                 inset
                 class="flex-grow-0 ma-0"
                 @update:model-value="toggleActive(tpl)"
-                title="Toggle Active Status"
+                :title="tpl.is_active ? 'Enabled — click to pause this email' : 'Disabled — this email will not be sent'"
               ></v-switch>
             </div>
 
@@ -645,6 +683,8 @@ const templates = ref<any[]>([]);
 const loading = ref(false);
 const saving = ref(false);
 const sendingTest = ref(false);
+const emailSendingEnabled = ref(true);
+const togglingGlobalEmail = ref(false);
 
 const selectedCategory = ref('all');
 
@@ -727,6 +767,37 @@ const showToast = (message: string, color = 'success') => {
   snackbarText.value = message;
   snackbarColor.value = color;
   snackbar.value = true;
+};
+
+// Fetch Global Email Sending Toggle
+const fetchGlobalEmailStatus = async () => {
+  try {
+    const { data } = await api.get('/admin/config');
+    const cfg = Array.isArray(data) ? data.find((item: any) => item.key === 'email_sending_enabled') : null;
+    emailSendingEnabled.value = cfg === undefined || cfg === null
+      ? true
+      : (cfg.value === 'true' || cfg.value === '1');
+  } catch (err) {
+    console.warn('Failed to fetch email_sending_enabled config:', err);
+  }
+};
+
+const toggleGlobalEmailSending = async (val: boolean | null) => {
+  const nextVal = !!val;
+  const prevVal = emailSendingEnabled.value;
+  emailSendingEnabled.value = nextVal;
+  togglingGlobalEmail.value = true;
+  try {
+    await api.put('/admin/config', {
+      email_sending_enabled: nextVal ? 'true' : 'false'
+    });
+    showToast(nextVal ? 'Email sending enabled globally' : 'All outgoing emails paused');
+  } catch (err: any) {
+    emailSendingEnabled.value = prevVal;
+    showToast(err?.response?.data?.message || 'Failed to update email sending status', 'error');
+  } finally {
+    togglingGlobalEmail.value = false;
+  }
 };
 
 // Fetch Templates
@@ -1003,6 +1074,7 @@ const confirmDelete = async (tpl: any) => {
 };
 
 onMounted(() => {
+  fetchGlobalEmailStatus();
   fetchTemplates();
 });
 </script>

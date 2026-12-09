@@ -3,6 +3,7 @@ import { buildFrontendUrl } from '../utils/url.js';
 
 class ResendEmailService {
   constructor() {
+    this.enabled = true;
     this.apiKey = null;
     this.fromEmail = null;
     this.fromName = null;
@@ -12,8 +13,13 @@ class ResendEmailService {
     let apiKey = process.env.RESEND_API_KEY || process.env.BREVO_API_KEY;
     let fromEmail = process.env.RESEND_FROM_EMAIL || process.env.RESEND_FROM || process.env.BREVO_FROM_EMAIL || process.env.SMTP_FROM || 'events@aems.local';
     let fromName = process.env.RESEND_FROM_NAME || process.env.BREVO_FROM_NAME || 'AEMS Events';
+    let enabled = true;
 
     try {
+      const enabledCfg = await ConfigService.getByKey('email_sending_enabled');
+      if (enabledCfg && (enabledCfg.value === 'false' || enabledCfg.value === '0')) {
+        enabled = false;
+      }
       if (!apiKey) {
         const dbKey = (await ConfigService.getByKey('resend_api_key', false)) ||
                       (await ConfigService.getByKey('brevo_api_key', false)) ||
@@ -40,6 +46,7 @@ class ResendEmailService {
       console.warn('ResendService: Could not query system_config table for Resend settings:', e.message);
     }
 
+    this.enabled = enabled;
     this.apiKey = apiKey || null;
     this.fromEmail = fromEmail;
     this.fromName = fromName;
@@ -68,6 +75,11 @@ class ResendEmailService {
 
     const formattedFrom = this.formatSender(sender);
     const contentHtml = htmlContent || html || '';
+
+    if (!this.enabled) {
+      console.log(`ResendService: Email sending is disabled in Admin Settings — skipping email "${subject}" to ${recipientList.join(', ')}.`);
+      return { skipped: true, disabled: true, success: true };
+    }
 
     // If no real API key is set, log to console in dev mode
     if (!this.apiKey || this.apiKey.trim() === '') {
@@ -121,6 +133,10 @@ class ResendEmailService {
     try {
       const emailTemplateService = (await import('./email-template.service.js')).default;
       const template = await emailTemplateService.getTemplateByCode('event_otp');
+      if (template && !template.is_active) {
+        console.log(`ResendService: Template [event_otp] is disabled — skipping email to ${email}.`);
+        return { skipped: true, disabled: true, templateCode: 'event_otp', success: true };
+      }
       if (template && template.is_active && template.body_html) {
         const vars = {
           '{{NAME}}': displayName,
@@ -224,6 +240,10 @@ class ResendEmailService {
     try {
       const emailTemplateService = (await import('./email-template.service.js')).default;
       const template = await emailTemplateService.getTemplateByCode('event_registration_success');
+      if (template && !template.is_active) {
+        console.log(`ResendService: Template [event_registration_success] is disabled — skipping email to ${registration.email}.`);
+        return { skipped: true, disabled: true, templateCode: 'event_registration_success', success: true };
+      }
       if (template && template.is_active && template.body_html) {
         const vars = {
           '{{NAME}}': registration.name,
@@ -370,6 +390,10 @@ class ResendEmailService {
     try {
       const emailTemplateService = (await import('./email-template.service.js')).default;
       const template = await emailTemplateService.getTemplateByCode('event_reminder');
+      if (template && !template.is_active) {
+        console.log(`ResendService: Template [event_reminder] is disabled — skipping email to ${registration.email}.`);
+        return { skipped: true, disabled: true, templateCode: 'event_reminder', success: true };
+      }
       if (template && template.is_active && template.body_html) {
         const vars = {
           '{{NAME}}': registration.name,

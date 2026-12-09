@@ -84,7 +84,7 @@ export class ConfigService {
           group = 'payments';
         } else if (['course_languages', 'course_show_rating', 'course_show_students', 'education_levels'].includes(key)) {
           group = 'lms';
-        } else if (['resend_api_key', 'resend_from_name', 'resend_from_email', 'brevo_api_key', 'brevo_from_name', 'brevo_from_email', 'smtp_pass', 'smtp_from_name', 'smtp_from_email'].includes(key)) {
+        } else if (['email_sending_enabled', 'resend_api_key', 'resend_from_name', 'resend_from_email', 'brevo_api_key', 'brevo_from_name', 'brevo_from_email', 'smtp_pass', 'smtp_from_name', 'smtp_from_email'].includes(key)) {
           group = 'email';
         } else if (['contact_email', 'contact_phone', 'contact_address'].includes(key)) {
           group = 'contact';

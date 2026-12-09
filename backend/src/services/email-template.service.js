@@ -817,7 +817,7 @@ class EmailTemplateService {
   async getTemplateByCode(code) {
     await this.initTable();
     try {
-      const [rows] = await pool.query('SELECT * FROM email_templates WHERE code = ? AND is_active = 1', [code]);
+      const [rows] = await pool.query('SELECT * FROM email_templates WHERE code = ?', [code]);
       if (rows && rows.length > 0) {
         const r = rows[0];
         return {
@@ -1061,11 +1061,15 @@ class EmailTemplateService {
   }
 
   /**
-   * Dispatch a templated email. Uses DB template if active; otherwise uses fallback.
+   * Dispatch a templated email. Uses DB template if active; skips if explicitly disabled.
    */
   async sendTemplatedEmail({ code, to, variables = {}, fallbackSubject = '', fallbackHtml = '', sender = null }) {
     try {
       const template = await this.getTemplateByCode(code);
+      if (template && !template.is_active) {
+        console.log(`EmailTemplateService: Template [${code}] is disabled — skipping email to ${to}.`);
+        return { skipped: true, disabled: true, templateCode: code, success: true };
+      }
       if (template && template.is_active && template.body_html) {
         const subject = this.render(template.subject, variables);
         const html = this.render(template.body_html, variables);
