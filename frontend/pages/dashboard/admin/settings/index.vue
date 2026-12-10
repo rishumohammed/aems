@@ -830,6 +830,7 @@ const fetchData = async () => {
     configMap.ad_popup_enabled = configMap.ad_popup_enabled === 'true' || configMap.ad_popup_enabled === '1';
     configMap.online_payments_enabled = configMap.online_payments_enabled === undefined ? true : (configMap.online_payments_enabled === 'true' || configMap.online_payments_enabled === '1');
     configMap.email_sending_enabled = configMap.email_sending_enabled === undefined ? true : (configMap.email_sending_enabled === 'true' || configMap.email_sending_enabled === '1');
+    configMap.notification_emails_enabled = configMap.notification_emails_enabled === undefined ? true : (configMap.notification_emails_enabled === 'true' || configMap.notification_emails_enabled === '1');
     
     // Normalize Resend email fields with fallback to legacy brevo_* and smtp_* keys
     const resendKey = configMap.resend_api_key || configMap.brevo_api_key || configMap.smtp_pass || '';
@@ -963,6 +964,7 @@ const save = async () => {
     payload.ad_popup_enabled = payload.ad_popup_enabled ? 'true' : 'false';
     payload.online_payments_enabled = payload.online_payments_enabled ? 'true' : 'false';
     payload.email_sending_enabled = payload.email_sending_enabled ? 'true' : 'false';
+    payload.notification_emails_enabled = payload.notification_emails_enabled ? 'true' : 'false';
 
     // Synchronize Resend keys with brevo_* and smtp_* keys for seamless compatibility
     if (payload.resend_api_key) {

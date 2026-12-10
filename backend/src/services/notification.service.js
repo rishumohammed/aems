@@ -30,17 +30,32 @@ export const createNotification = async ({ userId, type, title, message, body, l
 
     // Email notification
     if (emailNotify) {
-      const [[user]] = await pool.query('SELECT email FROM users WHERE id = ?', [userId]);
-      if (user) {
-        await emailService.sendEmail({
-          to: user.email,
-          subject: title,
-          html: `<div style="font-family: sans-serif;">
-            <h2>${title}</h2>
-            <p>${finalMessage}</p>
-            ${link ? `<a href="${buildFrontendUrl(link)}" style="display: inline-block; padding: 10px 20px; background: #007AFF; color: white; text-decoration: none; border-radius: 5px;">View Details</a>` : ''}
-          </div>`
-        });
+      let notificationEmailsEnabled = true;
+      try {
+        const { ConfigService } = await import('./config.service.js');
+        const cfg = await ConfigService.getByKey('notification_emails_enabled');
+        if (cfg && (cfg.value === 'false' || cfg.value === '0')) {
+          notificationEmailsEnabled = false;
+        }
+      } catch (cfgErr) {
+        console.warn('NotificationService: Failed to check notification_emails_enabled:', cfgErr.message);
+      }
+
+      if (!notificationEmailsEnabled) {
+        console.log(`NotificationService: Notification emails are disabled — skipping email "${title}" for user ${userId}.`);
+      } else {
+        const [[user]] = await pool.query('SELECT email FROM users WHERE id = ?', [userId]);
+        if (user) {
+          await emailService.sendEmail({
+            to: user.email,
+            subject: title,
+            html: `<div style="font-family: sans-serif;">
+              <h2>${title}</h2>
+              <p>${finalMessage}</p>
+              ${link ? `<a href="${buildFrontendUrl(link)}" style="display: inline-block; padding: 10px 20px; background: #007AFF; color: white; text-decoration: none; border-radius: 5px;">View Details</a>` : ''}
+            </div>`
+          });
+        }
       }
     }
 

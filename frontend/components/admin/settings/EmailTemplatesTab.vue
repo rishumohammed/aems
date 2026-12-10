@@ -64,6 +64,42 @@
           @update:model-value="toggleGlobalEmailSending"
         ></v-switch>
       </div>
+      <v-divider class="my-4"></v-divider>
+      <div class="d-flex align-center justify-space-between gap-4">
+        <div class="d-flex align-center gap-3">
+          <v-avatar :color="notificationEmailsEnabled ? 'primary' : 'grey'" variant="tonal" size="40">
+            <v-icon>{{ notificationEmailsEnabled ? 'mdi-bell-ring-outline' : 'mdi-bell-off-outline' }}</v-icon>
+          </v-avatar>
+          <div>
+            <div class="text-subtitle-2 font-weight-bold">
+              System &amp; Payment Notification Emails
+              <v-chip
+                size="x-small"
+                :color="notificationEmailsEnabled ? 'primary' : 'grey'"
+                variant="tonal"
+                class="ml-2 font-weight-bold"
+              >
+                {{ notificationEmailsEnabled ? 'Enabled' : 'Paused' }}
+              </v-chip>
+            </div>
+            <div class="text-caption text-secondary">
+              {{ notificationEmailsEnabled
+                ? 'Emails for payment confirmations, balance due alerts, and announcements are enabled.'
+                : 'In-app notifications still appear, but email copies for payments & system alerts are paused.' }}
+            </div>
+          </div>
+        </div>
+        <v-switch
+          :model-value="notificationEmailsEnabled"
+          color="primary"
+          hide-details
+          inset
+          :disabled="!emailSendingEnabled"
+          :loading="togglingNotificationEmails"
+          class="flex-grow-0 ma-0"
+          @update:model-value="toggleNotificationEmails"
+        ></v-switch>
+      </div>
     </v-card>
 
     <!-- Filter Category Controls -->
@@ -685,6 +721,8 @@ const saving = ref(false);
 const sendingTest = ref(false);
 const emailSendingEnabled = ref(true);
 const togglingGlobalEmail = ref(false);
+const notificationEmailsEnabled = ref(true);
+const togglingNotificationEmails = ref(false);
 
 const selectedCategory = ref('all');
 
@@ -773,12 +811,36 @@ const showToast = (message: string, color = 'success') => {
 const fetchGlobalEmailStatus = async () => {
   try {
     const { data } = await api.get('/admin/config');
-    const cfg = Array.isArray(data) ? data.find((item: any) => item.key === 'email_sending_enabled') : null;
+    const list = Array.isArray(data) ? data : [];
+    const cfg = list.find((item: any) => item.key === 'email_sending_enabled');
     emailSendingEnabled.value = cfg === undefined || cfg === null
       ? true
       : (cfg.value === 'true' || cfg.value === '1');
+
+    const notifCfg = list.find((item: any) => item.key === 'notification_emails_enabled');
+    notificationEmailsEnabled.value = notifCfg === undefined || notifCfg === null
+      ? true
+      : (notifCfg.value === 'true' || notifCfg.value === '1');
   } catch (err) {
-    console.warn('Failed to fetch email_sending_enabled config:', err);
+    console.warn('Failed to fetch email config:', err);
+  }
+};
+
+const toggleNotificationEmails = async (val: boolean | null) => {
+  const nextVal = !!val;
+  const prevVal = notificationEmailsEnabled.value;
+  notificationEmailsEnabled.value = nextVal;
+  togglingNotificationEmails.value = true;
+  try {
+    await api.put('/admin/config', {
+      notification_emails_enabled: nextVal ? 'true' : 'false'
+    });
+    showToast(nextVal ? 'System & payment notification emails enabled' : 'System & payment notification emails paused');
+  } catch (err: any) {
+    notificationEmailsEnabled.value = prevVal;
+    showToast(err?.response?.data?.message || 'Failed to update notification email status', 'error');
+  } finally {
+    togglingNotificationEmails.value = false;
   }
 };
 
