@@ -141,14 +141,45 @@ class EnrollmentService {
       // 1. Create or Identify User & Ensure Student ID on active enrollment
       if (!studentId) {
         // Check if user already exists by email
-        const [existing] = await connection.query('SELECT id, role, status FROM users WHERE email = ?', [studentData.email]);
+        const [existing] = await connection.query(
+          'SELECT id, role, status, temp_password, last_login_at FROM users WHERE email = ?',
+          [studentData.email]
+        );
         if (existing.length > 0) {
           studentId = existing[0].id;
           const existingUser = existing[0];
 
-          // If user previously existed with another role (e.g. employer, tutor) or was suspended/inactive/pending_review/rejected:
-          // Switch primary role to 'student' and reactivate as 'active' so they appear in students list and can log in
-          if (existingUser.role !== 'student' || existingUser.status !== 'active') {
+          const [[{ cnt: priorEnrollments }]] = await connection.query(
+            'SELECT COUNT(*) as cnt FROM enrollments WHERE student_id = ? AND status IN ("active", "completed")',
+            [studentId]
+          );
+
+          // On a user's first enrollment, ensure they receive credentials if they were a visitor or never logged in with their temp password
+          const isFirstEnrollment = priorEnrollments === 0;
+          const shouldProvisionCredentials = isFirstEnrollment && (
+            existingUser.role === 'visitor' ||
+            (!existingUser.last_login_at && !!existingUser.temp_password)
+          );
+
+          if (shouldProvisionCredentials) {
+            if (existingUser.temp_password && !existingUser.last_login_at) {
+              tempPassword = existingUser.temp_password;
+              if (existingUser.role !== 'student' || existingUser.status !== 'active') {
+                await connection.query(
+                  'UPDATE users SET role = "student", status = "active" WHERE id = ?',
+                  [studentId]
+                );
+              }
+            } else {
+              tempPassword = this.generateTempPassword();
+              const hashedPassword = await bcrypt.hash(tempPassword, 10);
+              await connection.query(
+                'UPDATE users SET role = "student", status = "active", password_hash = ?, temp_password = ?, force_password_change = 1 WHERE id = ?',
+                [hashedPassword, tempPassword, studentId]
+              );
+            }
+          } else if (existingUser.role !== 'student' || existingUser.status !== 'active') {
+            // Switch primary role to 'student' and reactivate as 'active' so they appear in students list and can log in
             await connection.query(
               'UPDATE users SET role = "student", status = "active" WHERE id = ?',
               [studentId]
