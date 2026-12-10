@@ -15,11 +15,14 @@
           <p class="login-sub">Sign in to your {{ instituteName || 'Brix Certifications' }} account</p>
         </div>
 
-        <v-form @submit.prevent="handleLogin" :disabled="loading">
+        <v-form method="post" @submit.prevent="handleLogin" :disabled="loading">
           <v-text-field
+            id="login-email"
             v-model="email"
+            name="email"
             label="Email address"
             type="email"
+            autocomplete="username"
             variant="outlined"
             density="comfortable"
             color="primary"
@@ -29,9 +32,12 @@
           ></v-text-field>
 
           <v-text-field
+            id="login-password"
             v-model="password"
+            name="password"
             label="Password"
             :type="showPassword ? 'text' : 'password'"
+            autocomplete="current-password"
             variant="outlined"
             density="comfortable"
             color="primary"
@@ -43,7 +49,7 @@
           ></v-text-field>
 
           <div class="d-flex align-center mb-6">
-            <v-checkbox label="Remember me" density="compact" color="primary" hide-details></v-checkbox>
+            <v-checkbox v-model="rememberMe" label="Remember me" density="compact" color="primary" hide-details></v-checkbox>
             <v-spacer></v-spacer>
             <NuxtLink to="/forgot-password" class="text-caption text-primary text-decoration-none font-weight-bold">Forgot password?</NuxtLink>
           </div>
@@ -98,16 +104,38 @@ const appLogo = useState('appLogo');
 
 const email = ref('');
 const password = ref('');
+const rememberMe = ref(false);
 const loading = ref(false);
 const error = ref('');
 const showPassword = ref(false);
+
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    const savedEmail = localStorage.getItem('remembered_email');
+    if (savedEmail) {
+      email.value = savedEmail;
+      rememberMe.value = true;
+    }
+  }
+});
 
 const handleLogin = async () => {
   loading.value = true;
   error.value = '';
   try {
     console.log('Attempting login for:', email.value);
-    await authStore.login({ email: email.value, password: password.value });
+    await authStore.login({
+      email: email.value,
+      password: password.value,
+      rememberMe: rememberMe.value
+    });
+    if (typeof window !== 'undefined') {
+      if (rememberMe.value) {
+        localStorage.setItem('remembered_email', email.value);
+      } else {
+        localStorage.removeItem('remembered_email');
+      }
+    }
     console.log('Login success, navigating to dashboard...');
     navigateTo('/dashboard');
   } catch (err: any) {

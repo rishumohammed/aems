@@ -22,7 +22,7 @@ export const useAuthStore = defineStore('auth', {
         else localStorage.removeItem('at');
       }
     },
-    async login(credentials: { email: string; password: any }) {
+    async login(credentials: { email: string; password: any; rememberMe?: boolean }) {
       const api = useApi();
       try {
         const { data } = await api.post('/auth/login', credentials);

@@ -1,6 +1,9 @@
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth';
 
+// Shared in-flight refresh promise across all useApi() instances to prevent concurrent token-rotation races
+let refreshAccessTokenPromise: Promise<string | null> | null = null;
+
 export const useApi = () => {
   const config = useRuntimeConfig();
   const authStore = useAuthStore();
@@ -40,16 +43,28 @@ export const useApi = () => {
         originalRequest._retry = true;
         
         try {
-          // Attempt to refresh the token using cookies
-          const { data } = await axios.post(
-            `${config.public.apiBase}/auth/refresh`,
-            {},
-            { withCredentials: true }
-          );
-          
-          if (data.accessToken) {
-            authStore.setAccessToken(data.accessToken);
-            originalRequest.headers['Authorization'] = `Bearer ${data.accessToken}`;
+          if (!refreshAccessTokenPromise) {
+            refreshAccessTokenPromise = axios
+              .post(
+                `${config.public.apiBase}/auth/refresh`,
+                {},
+                { withCredentials: true }
+              )
+              .then(({ data }) => {
+                if (data.accessToken) {
+                  authStore.setAccessToken(data.accessToken);
+                  return data.accessToken as string;
+                }
+                return null;
+              })
+              .finally(() => {
+                refreshAccessTokenPromise = null;
+              });
+          }
+
+          const newToken = await refreshAccessTokenPromise;
+          if (newToken) {
+            originalRequest.headers['Authorization'] = `Bearer ${newToken}`;
             return api(originalRequest);
           }
         } catch (refreshError) {

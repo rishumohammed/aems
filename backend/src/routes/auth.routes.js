@@ -11,7 +11,7 @@ import { LeadService } from '../services/lead.service.js';
 
 const router = express.Router();
 
-const generateTokens = (user) => {
+const generateTokens = (user, rememberMe = false) => {
   let permissions = {};
   if (typeof user.permissions_json === 'string') {
     try { permissions = JSON.parse(user.permissions_json); } catch(e) {}
@@ -22,16 +22,37 @@ const generateTokens = (user) => {
   const accessToken = jwt.sign(
     { id: user.id, role: user.role, email: user.email, permissions },
     process.env.JWT_ACCESS_SECRET,
-    { expiresIn: process.env.JWT_ACCESS_EXPIRY || '15m' }
+    { expiresIn: process.env.JWT_ACCESS_EXPIRY || '2h' }
   );
 
+  const refreshExpiry = rememberMe ? '30d' : (process.env.JWT_REFRESH_EXPIRY || '7d');
   const refreshToken = jwt.sign(
-    { id: user.id },
+    { id: user.id, rememberMe: !!rememberMe },
     process.env.JWT_REFRESH_SECRET,
-    { expiresIn: process.env.JWT_REFRESH_EXPIRY || '7d' }
+    { expiresIn: refreshExpiry }
   );
 
   return { accessToken, refreshToken };
+};
+
+const getRefreshCookieOptions = (req, maxAge) => {
+  const forwardedProto = req.headers['x-forwarded-proto'];
+  const isHttps = req.secure || (typeof forwardedProto === 'string' && forwardedProto.split(',')[0].trim() === 'https');
+  const origin = req.headers.origin;
+  const host = req.get('host');
+  let isCrossSite = false;
+  if (origin && host) {
+    try {
+      isCrossSite = new URL(origin).host !== host;
+    } catch (e) {}
+  }
+
+  return {
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: isHttps && isCrossSite ? 'none' : 'lax',
+    ...(maxAge !== undefined ? { maxAge } : {})
+  };
 };
 
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
@@ -178,7 +199,7 @@ router.post('/register/tutor', async (req, res) => {
 });
 
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password, rememberMe = false } = req.body;
 
   try {
     console.log('Login attempt for email:', email);
@@ -214,8 +235,10 @@ router.post('/login', async (req, res) => {
     }
 
     console.log('Generating tokens...');
-    const { accessToken, refreshToken } = generateTokens(user);
+    const { accessToken, refreshToken } = generateTokens(user, !!rememberMe);
     const refreshTokenHash = hashToken(refreshToken);
+    const refreshDays = rememberMe ? 30 : 7;
+    const refreshMaxAgeMs = refreshDays * 24 * 60 * 60 * 1000;
     console.log('Tokens generated.');
 
     // Store refresh token hash in Redis (simulating sessions table but in Redis for speed)
@@ -224,7 +247,7 @@ router.post('/login', async (req, res) => {
     console.log('Inserting session into DB...');
     await pool.query(
       'INSERT INTO sessions (id, user_id, refresh_token_hash, ip_address, expires_at) VALUES (?, ?, ?, ?, ?)',
-      [sessionId, user.id, refreshTokenHash, req.ip, new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)]
+      [sessionId, user.id, refreshTokenHash, req.ip, new Date(Date.now() + refreshMaxAgeMs)]
     );
     
     // Update last_login_at
@@ -234,18 +257,13 @@ router.post('/login', async (req, res) => {
 
     // Redis: user_id:refresh_token_hash -> true
     try {
-      await redis.setex(`refresh_token:${user.id}:${refreshTokenHash}`, 7 * 24 * 60 * 60, 'true');
+      await redis.setex(`refresh_token:${user.id}:${refreshTokenHash}`, refreshDays * 24 * 60 * 60, 'true');
     } catch (redisError) {
       console.warn('Redis Error (skipping):', redisError.message);
     }
 
     // Set HttpOnly cookie for refresh token
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000
-    });
+    res.cookie('refreshToken', refreshToken, getRefreshCookieOptions(req, refreshMaxAgeMs));
 
     res.json({
       accessToken,
@@ -303,26 +321,24 @@ router.post('/refresh', async (req, res) => {
     }
     await pool.query('DELETE FROM sessions WHERE refresh_token_hash = ?', [refreshTokenHash]);
 
-    // Issue new tokens
-    const tokens = generateTokens(user);
+    // Issue new tokens preserving rememberMe lifetime
+    const rememberMe = !!decoded.rememberMe;
+    const refreshDays = rememberMe ? 30 : 7;
+    const refreshMaxAgeMs = refreshDays * 24 * 60 * 60 * 1000;
+    const tokens = generateTokens(user, rememberMe);
     const newRefreshTokenHash = hashToken(tokens.refreshToken);
 
     await pool.query(
       'INSERT INTO sessions (id, user_id, refresh_token_hash, ip_address, expires_at) VALUES (?, ?, ?, ?, ?)',
-      [uuidv4(), user.id, newRefreshTokenHash, req.ip, new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)]
+      [uuidv4(), user.id, newRefreshTokenHash, req.ip, new Date(Date.now() + refreshMaxAgeMs)]
     );
     try {
-      await redis.setex(`refresh_token:${user.id}:${newRefreshTokenHash}`, 7 * 24 * 60 * 60, 'true');
+      await redis.setex(`refresh_token:${user.id}:${newRefreshTokenHash}`, refreshDays * 24 * 60 * 60, 'true');
     } catch (redisError) {
       console.warn('Redis Error (skipping setex):', redisError.message);
     }
 
-    res.cookie('refreshToken', tokens.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000
-    });
+    res.cookie('refreshToken', tokens.refreshToken, getRefreshCookieOptions(req, refreshMaxAgeMs));
 
     res.json({ accessToken: tokens.accessToken });
   } catch (error) {
@@ -341,7 +357,7 @@ router.post('/logout', authenticateJWT, async (req, res) => {
     }
     await pool.query('DELETE FROM sessions WHERE refresh_token_hash = ?', [refreshTokenHash]);
   }
-  res.clearCookie('refreshToken');
+  res.clearCookie('refreshToken', getRefreshCookieOptions(req));
   res.json({ message: 'Logged out successfully' });
 });
 
