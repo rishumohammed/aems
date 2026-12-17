@@ -9,7 +9,7 @@ const router = express.Router();
 // Get students list with filters
 router.get('/', async (req, res) => {
   try {
-    const { search, courseId, status, paymentStatus, page = 1, limit = 25 } = req.query;
+    const { search, courseId, status, paymentStatus, startDate, endDate, all, page = 1, limit = 25 } = req.query;
     const offset = (page - 1) * limit;
 
     const conditions = [`u.role = 'student'`, `u.deleted_at IS NULL`];
@@ -24,6 +24,16 @@ router.get('/', async (req, res) => {
     if (status) {
       conditions.push(`u.status = ?`);
       params.push(status);
+    }
+
+    if (startDate) {
+      conditions.push(`DATE(u.created_at) >= ?`);
+      params.push(startDate);
+    }
+
+    if (endDate) {
+      conditions.push(`DATE(u.created_at) <= ?`);
+      params.push(endDate);
     }
 
     if (paymentStatus) {
@@ -59,9 +69,13 @@ router.get('/', async (req, res) => {
       FROM users u
       LEFT JOIN student_profiles sp ON u.id = sp.user_id
       ${whereClause}
-      ORDER BY u.created_at DESC LIMIT ? OFFSET ?
+      ORDER BY u.created_at DESC
     `;
-    params.push(parseInt(limit), parseInt(offset));
+
+    if (all !== 'true') {
+      query += ` LIMIT ? OFFSET ?`;
+      params.push(parseInt(limit), parseInt(offset));
+    }
 
     const [students] = await pool.query(query, params);
     const [[{ total }]] = await pool.query(`SELECT COUNT(*) as total FROM users u ${whereClause}`, countParams);

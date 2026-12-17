@@ -5,9 +5,14 @@
         <h1 class="text-h4 font-weight-bold mb-1">Students</h1>
         <p class="text-grey-darken-1">Manage student lifecycles, progress, and billing.</p>
       </div>
-      <div class="d-flex gap-3" v-if="authStore.userRole !== 'finance_staff'">
-        <v-btn variant="outlined" rounded="lg" prepend-icon="mdi-file-import-outline">Import CSV</v-btn>
-        <v-btn color="primary" rounded="lg" prepend-icon="mdi-plus" @click="enrollModal = true">Enroll Student</v-btn>
+      <div class="d-flex gap-3 flex-wrap">
+        <v-btn variant="outlined" rounded="lg" prepend-icon="mdi-file-export-outline" :loading="exporting" @click="exportCSV">
+          Export CSV
+        </v-btn>
+        <template v-if="authStore.userRole !== 'finance_staff'">
+          <v-btn variant="outlined" rounded="lg" prepend-icon="mdi-file-import-outline">Import CSV</v-btn>
+          <v-btn color="primary" rounded="lg" prepend-icon="mdi-plus" @click="enrollModal = true">Enroll Student</v-btn>
+        </template>
       </div>
     </div>
 
@@ -30,7 +35,7 @@
     <!-- Filters -->
     <v-card class="rounded-xl mb-6 pa-4" variant="outlined">
       <v-row dense align="center">
-        <v-col cols="12" md="6">
+        <v-col cols="12" md="4">
           <v-text-field
             v-model="filters.search"
             prepend-inner-icon="mdi-magnify"
@@ -41,7 +46,7 @@
             @update:model-value="debouncedFetch"
           ></v-text-field>
         </v-col>
-        <v-col cols="12" md="3">
+        <v-col cols="12" sm="6" md="2">
           <v-select
             v-model="filters.status"
             :items="['active', 'inactive', 'suspended']"
@@ -50,10 +55,10 @@
             hide-details
             density="comfortable"
             clearable
-            @update:model-value="fetchStudents"
+            @update:model-value="onFilterChange"
           ></v-select>
         </v-col>
-        <v-col cols="12" md="3">
+        <v-col cols="12" sm="6" md="2">
           <v-select
             v-model="filters.paymentStatus"
             :items="['paid', 'partial', 'pending']"
@@ -62,8 +67,32 @@
             hide-details
             density="comfortable"
             clearable
-            @update:model-value="fetchStudents"
+            @update:model-value="onFilterChange"
           ></v-select>
+        </v-col>
+        <v-col cols="12" sm="6" md="2">
+          <v-text-field
+            v-model="filters.startDate"
+            type="date"
+            label="From Date"
+            variant="outlined"
+            hide-details
+            density="comfortable"
+            clearable
+            @update:model-value="onFilterChange"
+          ></v-text-field>
+        </v-col>
+        <v-col cols="12" sm="6" md="2">
+          <v-text-field
+            v-model="filters.endDate"
+            type="date"
+            label="To Date"
+            variant="outlined"
+            hide-details
+            density="comfortable"
+            clearable
+            @update:model-value="onFilterChange"
+          ></v-text-field>
         </v-col>
       </v-row>
     </v-card>
@@ -223,6 +252,7 @@ const api = useApi();
 const authStore = useAuthStore();
 
 const loading = ref(false);
+const exporting = ref(false);
 const enrollModal = ref(false);
 const students = ref([]);
 const totalStudents = ref(0);
@@ -233,7 +263,9 @@ const filters = ref({
   search: '',
   status: null,
   paymentStatus: null,
-  courseId: null
+  courseId: null,
+  startDate: '',
+  endDate: ''
 });
 
 const showAddModal = ref(false);
@@ -310,7 +342,89 @@ const fetchCourses = async () => {
 let debounceTimeout;
 const debouncedFetch = () => {
   clearTimeout(debounceTimeout);
-  debounceTimeout = setTimeout(fetchStudents, 500);
+  debounceTimeout = setTimeout(() => {
+    currentPage.value = 1;
+    fetchStudents();
+  }, 500);
+};
+
+const onFilterChange = () => {
+  currentPage.value = 1;
+  fetchStudents();
+};
+
+const escapeCsvField = (value) => {
+  const str = value === null || value === undefined ? '' : String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+};
+
+const exportCSV = async () => {
+  exporting.value = true;
+  try {
+    const params = {
+      ...filters.value,
+      all: 'true'
+    };
+    const { data } = await api.get('/admin/students', { params });
+    const rows = data.students || [];
+
+    const csvHeaders = [
+      'Student ID',
+      'Name',
+      'Email',
+      'Phone',
+      'Courses',
+      'Avg Progress (%)',
+      'Status',
+      'Payment Status',
+      'Total Amount',
+      'Amount Paid',
+      'Remaining Amount',
+      'Joined Date'
+    ];
+
+    const csvLines = [
+      csvHeaders.map(escapeCsvField).join(','),
+      ...rows.map((s) => {
+        const coursesStr = Array.isArray(s.enrolled_courses)
+          ? s.enrolled_courses.join('; ')
+          : (s.enrolled_courses || '');
+        const joinedDate = s.created_at ? new Date(s.created_at).toLocaleDateString() : '';
+        return [
+          s.student_id || '',
+          s.name || '',
+          s.email || '',
+          s.phone || '',
+          coursesStr,
+          Math.round(s.avg_progress || 0),
+          s.status || '',
+          formatPaymentStatus(s.payment_status),
+          Number(s.total_amount || 0),
+          Number(s.amount_paid || 0),
+          Number(s.remaining_amount || 0),
+          joinedDate
+        ].map(escapeCsvField).join(',');
+      })
+    ];
+
+    const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateSuffix = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `students_export_${dateSuffix}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    console.error('Failed to export students CSV:', error);
+  } finally {
+    exporting.value = false;
+  }
 };
 
 const onOptionsUpdate = ({ page, itemsPerPage: limit }) => {
