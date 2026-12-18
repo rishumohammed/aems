@@ -6,9 +6,10 @@
           id="youtube-player"
           class="absolute inset-0 w-full h-full"
           frameborder="0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowfullscreen
-          sandbox="allow-scripts allow-same-origin allow-presentation"
-          :src="`https://www.youtube.com/embed/${videoId}?enablejsapi=1&autoplay=0&controls=1&modestbranding=1&rel=0&showinfo=0&fs=1&iv_load_policy=3&start=${Math.floor(lastWatchedSeconds)}`"
+          sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+          :src="youtubeEmbedSrc"
         ></iframe>
         <!-- Invisible overlay to block title details & sharing button clicks at the top -->
         <div class="absolute" style="top: 0; left: 0; width: 100%; height: 50px; z-index: 1; cursor: default;" @click.stop.prevent></div>
@@ -70,7 +71,7 @@
       </transition>
 
       <!-- Loading Overlay -->
-      <div v-if="loading" class="absolute inset-0 d-flex align-center justify-center bg-black-opacity-50">
+      <div v-if="loading" class="absolute inset-0 d-flex align-center justify-center bg-black-opacity-50 pointer-events-none">
         <v-progress-circular indeterminate color="primary"></v-progress-circular>
       </div>
     </div>
@@ -211,6 +212,8 @@ const isEnded = ref(false);
 let ytPlayer = null;
 let vimeoPlayer = null;
 let progressInterval = null;
+let loadingFallbackTimer = null;
+let ytRetryTimer = null;
 
 // Volume & Audio Management State
 const volume = ref(100);
@@ -221,6 +224,14 @@ let volumeToastTimer = null;
 
 const api = useApi();
 const config = useRuntimeConfig();
+
+const youtubeEmbedSrc = computed(() => {
+  const startSec = Math.max(0, Math.floor(Number(props.lastWatchedSeconds) || 0));
+  const originParam = typeof window !== 'undefined' && window.location?.origin
+    ? `&origin=${encodeURIComponent(window.location.origin)}`
+    : '';
+  return `https://www.youtube.com/embed/${props.videoId}?enablejsapi=1&autoplay=0&controls=1&modestbranding=1&rel=0&showinfo=0&fs=1&iv_load_policy=3&start=${startSec}${originParam}`;
+});
 
 // Direct file path helper
 const getVideoSrc = computed(() => {
@@ -406,39 +417,47 @@ const startProgressTracking = (getCurrentTime) => {
 // YouTube Integration
 const initYouTube = () => {
   if (!window.YT || !window.YT.Player) {
-    setTimeout(initYouTube, 500);
+    ytRetryTimer = setTimeout(initYouTube, 500);
     return;
   }
 
-  ytPlayer = new window.YT.Player('youtube-player', {
-    events: {
-      onReady: (event) => {
-        loading.value = false;
-        applyAudioSettings();
-        if (props.lastWatchedSeconds > 0) {
-          ytPlayer.seekTo(props.lastWatchedSeconds);
-        }
-      },
-      onStateChange: (event) => {
-        if (event.data === window.YT.PlayerState.PLAYING) {
-          isPaused.value = false;
-          isEnded.value = false;
+  try {
+    ytPlayer = new window.YT.Player('youtube-player', {
+      events: {
+        onReady: () => {
+          loading.value = false;
+          if (loadingFallbackTimer) clearTimeout(loadingFallbackTimer);
           applyAudioSettings();
-          startProgressTracking(() => ytPlayer.getCurrentTime());
-        } else if (event.data === window.YT.PlayerState.ENDED) {
-          isPaused.value = false;
-          isEnded.value = true;
-          if (progressInterval) clearInterval(progressInterval);
-          saveProgress(ytPlayer.getDuration(), true);
-        } else if (event.data === window.YT.PlayerState.PAUSED) {
-          isPaused.value = true;
-          if (progressInterval) clearInterval(progressInterval);
-        } else {
-          if (progressInterval) clearInterval(progressInterval);
+        },
+        onError: () => {
+          loading.value = false;
+          if (loadingFallbackTimer) clearTimeout(loadingFallbackTimer);
+        },
+        onStateChange: (event) => {
+          if (event.data === window.YT.PlayerState.PLAYING) {
+            loading.value = false;
+            isPaused.value = false;
+            isEnded.value = false;
+            applyAudioSettings();
+            startProgressTracking(() => ytPlayer.getCurrentTime());
+          } else if (event.data === window.YT.PlayerState.ENDED) {
+            isPaused.value = false;
+            isEnded.value = true;
+            if (progressInterval) clearInterval(progressInterval);
+            saveProgress(ytPlayer.getDuration(), true);
+          } else if (event.data === window.YT.PlayerState.PAUSED) {
+            isPaused.value = true;
+            if (progressInterval) clearInterval(progressInterval);
+          } else {
+            if (progressInterval) clearInterval(progressInterval);
+          }
         }
       }
-    }
-  });
+    });
+  } catch (e) {
+    console.warn('YouTube player init error:', e);
+    loading.value = false;
+  }
 };
 
 // Vimeo Integration
@@ -454,10 +473,22 @@ const initVimeo = () => {
 
   vimeoPlayer.on('loaded', () => {
     loading.value = false;
+    if (loadingFallbackTimer) clearTimeout(loadingFallbackTimer);
     applyAudioSettings();
-    if (props.lastWatchedSeconds > 0) {
+    if (props.lastWatchedSeconds > 0 && Number.isFinite(props.lastWatchedSeconds)) {
       vimeoPlayer.setCurrentTime(props.lastWatchedSeconds);
     }
+  });
+
+  vimeoPlayer.on('error', () => {
+    loading.value = false;
+    if (loadingFallbackTimer) clearTimeout(loadingFallbackTimer);
+  });
+
+  vimeoPlayer.ready().then(() => {
+    loading.value = false;
+  }).catch(() => {
+    loading.value = false;
   });
 
   vimeoPlayer.on('play', () => {
@@ -514,7 +545,15 @@ const onNativeVolumeChange = () => {
 };
 
 const initPlayer = () => {
+  if (ytRetryTimer) clearTimeout(ytRetryTimer);
+  if (loadingFallbackTimer) clearTimeout(loadingFallbackTimer);
+
   loading.value = true;
+  // Never leave the loading overlay stuck blocking the player if external APIs are slow/blocked
+  loadingFallbackTimer = setTimeout(() => {
+    loading.value = false;
+  }, 3000);
+
   if (props.source === 'youtube') {
     initYouTube();
   } else if (props.source === 'vimeo') {
@@ -522,6 +561,7 @@ const initPlayer = () => {
   } else {
     // Native HTML5 video loadedmetadata handles loading status
     loading.value = false;
+    clearTimeout(loadingFallbackTimer);
     applyAudioSettings();
   }
 };
@@ -553,6 +593,8 @@ onMounted(() => {
 onUnmounted(() => {
   if (progressInterval) clearInterval(progressInterval);
   if (volumeToastTimer) clearTimeout(volumeToastTimer);
+  if (ytRetryTimer) clearTimeout(ytRetryTimer);
+  if (loadingFallbackTimer) clearTimeout(loadingFallbackTimer);
   if (typeof window !== 'undefined') {
     window.removeEventListener('keydown', handleKeyDown);
   }

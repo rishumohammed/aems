@@ -144,7 +144,7 @@ router.get('/courses/:courseId/curriculum', async (req, res) => {
     let hasPaymentAccess = true;
     if (isEnrolled) {
       const [invoices] = await pool.query(
-        'SELECT payment_status FROM invoices WHERE student_id = ? AND course_id = ?',
+        'SELECT payment_status FROM invoices WHERE student_id = ? AND course_id = ? AND payment_status != "voided" ORDER BY created_at DESC LIMIT 1',
         [userId, resolvedCourseId]
       );
       if (invoices.length > 0) {
@@ -268,7 +268,7 @@ router.post('/progress', async (req, res) => {
 
     // Check Option A payment restrictions for progress tracking
     const [invoices] = await pool.query(
-      'SELECT payment_status FROM invoices WHERE student_id = ? AND course_id = ?',
+      'SELECT payment_status FROM invoices WHERE student_id = ? AND course_id = ? AND payment_status != "voided" ORDER BY created_at DESC LIMIT 1',
       [userId, enrollment[0].course_id]
     );
     if (invoices.length > 0) {
