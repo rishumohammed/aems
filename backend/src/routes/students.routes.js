@@ -186,7 +186,10 @@ router.get('/:id/invoices', async (req, res) => {
   try {
     const { id } = req.params;
     const [invoices] = await pool.query(`
-      SELECT i.*, c.title as course_title
+      SELECT i.*, c.title as course_title,
+             (SELECT GROUP_CONCAT(NULLIF(TRIM(ip.reference), '') ORDER BY ip.paid_at DESC SEPARATOR ', ')
+              FROM invoice_payments ip
+              WHERE ip.invoice_id = i.id) as payment_references
       FROM invoices i
       LEFT JOIN courses c ON i.course_id = c.id
       WHERE i.student_id = ?
@@ -195,6 +198,21 @@ router.get('/:id/invoices', async (req, res) => {
     res.json(invoices);
   } catch (error) {
     console.error('Error fetching invoices:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Get payment history (including reference numbers) for an invoice
+router.get('/invoices/:invoiceId/payments', async (req, res) => {
+  try {
+    const { invoiceId } = req.params;
+    const [payments] = await pool.query(
+      'SELECT * FROM invoice_payments WHERE invoice_id = ? ORDER BY paid_at DESC',
+      [invoiceId]
+    );
+    res.json(payments);
+  } catch (error) {
+    console.error('Error fetching invoice payments:', error);
     res.status(500).json({ message: 'Internal server error' });
   }
 });

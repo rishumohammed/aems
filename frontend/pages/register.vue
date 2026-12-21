@@ -384,8 +384,8 @@ const handleStudentRegister = async () => {
       address: student.address,
       notes: 'Registered via public website student form'
     });
-    successDialogTitle.value = 'Thank You!';
-    successMessage.value = "We've received your inquiry. Our team will contact you shortly.";
+    successDialogTitle.value = 'Enquiry Received!';
+    successMessage.value = 'Your application is under verification. Once our team verify and accept your application we will share your credential via email.';
     waLink.value = generateWALink(
       student.phone,
       'Hi, I just submitted an enquiry on Brix Certifications and would like to know more.'

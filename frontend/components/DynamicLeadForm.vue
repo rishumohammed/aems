@@ -3,9 +3,9 @@
     <v-fade-transition mode="out-in">
       <div v-if="success" key="success" class="text-center py-8">
         <v-icon size="64" color="success" class="mb-4">mdi-check-circle</v-icon>
-        <h3 class="text-h5 font-weight-bold mb-2">Thank You!</h3>
+        <h3 class="text-h5 font-weight-bold mb-2">Enquiry Received!</h3>
         <p class="text-body-1 text-medium-emphasis mb-6">
-          We've received your inquiry. Our team will contact you shortly.
+          Your application is under verification. Once our team verify and accept your application we will share your credential via email.
         </p>
         <v-btn
           :href="waLink"

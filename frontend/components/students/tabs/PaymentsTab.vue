@@ -43,6 +43,13 @@
         </v-chip>
       </template>
 
+      <template v-slot:item.payment_references="{ item }">
+        <span v-if="item.payment_references || item.payment_reference" class="text-caption font-weight-medium">
+          {{ item.payment_references || item.payment_reference }}
+        </span>
+        <span v-else class="text-caption text-grey">&mdash;</span>
+      </template>
+
       <template v-slot:item.actions="{ item }">
         <div class="d-flex align-center gap-1">
           <!-- Record Payment Button -->
@@ -56,6 +63,16 @@
           >
             Record Payment
           </v-btn>
+
+          <!-- View Payment History & References -->
+          <v-btn
+            icon="mdi-history"
+            size="small"
+            variant="text"
+            color="primary"
+            title="View Payment History & Reference Numbers"
+            @click="openHistoryModal(item)"
+          ></v-btn>
 
           <!-- Adjust Price Button -->
           <v-btn
@@ -155,6 +172,52 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <!-- Payment History & Reference Modal -->
+    <v-dialog v-model="historyModal" max-width="620px">
+      <v-card class="rounded-xl overflow-hidden">
+        <v-toolbar color="primary" flat>
+          <v-toolbar-title class="text-h6 font-weight-bold text-white">Payment History</v-toolbar-title>
+          <v-spacer></v-spacer>
+          <v-btn icon="mdi-close" color="white" variant="text" @click="historyModal = false"></v-btn>
+        </v-toolbar>
+        <v-card-text class="pa-6">
+          <div class="mb-4">
+            <div class="text-subtitle-1 font-weight-bold">{{ selectedInvoice?.course_title || 'Course Fee' }}</div>
+            <div class="text-caption text-grey">Invoice #{{ selectedInvoice?.invoice_number || selectedInvoice?.id?.slice(0,8) }}</div>
+          </div>
+
+          <div v-if="loadingHistory" class="pa-8 text-center">
+            <v-progress-circular indeterminate color="primary" size="32"></v-progress-circular>
+          </div>
+          <div v-else-if="paymentHistory.length === 0" class="pa-6 text-center text-grey border rounded-xl">
+            No payment transactions recorded for this invoice.
+          </div>
+          <v-table v-else density="comfortable" class="border rounded-xl">
+            <thead>
+              <tr>
+                <th class="text-left text-caption font-weight-bold text-uppercase">Date</th>
+                <th class="text-right text-caption font-weight-bold text-uppercase">Amount</th>
+                <th class="text-left text-caption font-weight-bold text-uppercase">Mode</th>
+                <th class="text-left text-caption font-weight-bold text-uppercase">Reference</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="p in paymentHistory" :key="p.id">
+                <td class="text-caption">{{ formatPaymentDate(p.paid_at) }}</td>
+                <td class="text-right font-weight-bold text-success text-caption">INR {{ Number(p.amount || 0).toLocaleString() }}</td>
+                <td class="text-capitalize text-caption">{{ (p.mode || '').replace('_', ' ') }}</td>
+                <td class="text-caption font-weight-medium">{{ p.reference || 'N/A' }}</td>
+              </tr>
+            </tbody>
+          </v-table>
+        </v-card-text>
+        <v-card-actions class="pa-4 pt-0">
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="historyModal = false">Close</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
@@ -177,6 +240,10 @@ const selectedInvoice = ref(null);
 const priceModal = ref(false);
 const adjustingPrice = ref(false);
 const priceForm = ref({ price: 0 });
+
+const historyModal = ref(false);
+const loadingHistory = ref(false);
+const paymentHistory = ref([]);
 
 const calculatedAdjustedBalance = computed(() => {
   const newP = parseFloat(priceForm.value.price) || 0;
@@ -221,7 +288,8 @@ const headers = [
   { title: 'Paid', key: 'amount_paid', align: 'end', minWidth: '120px' },
   { title: 'Balance', key: 'balance_due', align: 'end', minWidth: '120px' },
   { title: 'Status', key: 'payment_status', align: 'center', minWidth: '110px' },
-  { title: 'Actions', key: 'actions', align: 'end', minWidth: '180px', sortable: false }
+  { title: 'Reference', key: 'payment_references', align: 'start', minWidth: '150px' },
+  { title: 'Actions', key: 'actions', align: 'end', minWidth: '210px', sortable: false }
 ];
 
 const kpis = computed(() => {
@@ -278,7 +346,29 @@ const downloadPdf = async (invoice) => {
 const openPaymentModal = (invoice) => {
   selectedInvoice.value = invoice;
   paymentForm.value.amount = invoice.balance_due;
+  paymentForm.value.reference = '';
+  paymentForm.value.date = new Date().toISOString().split('T')[0];
   paymentModal.value = true;
+};
+
+const formatPaymentDate = (dateStr) => {
+  if (!dateStr) return 'N/A';
+  return new Date(dateStr).toLocaleDateString();
+};
+
+const openHistoryModal = async (invoice) => {
+  selectedInvoice.value = invoice;
+  paymentHistory.value = [];
+  historyModal.value = true;
+  loadingHistory.value = true;
+  try {
+    const { data } = await $api.get(`/admin/students/invoices/${invoice.id}/payments`);
+    paymentHistory.value = Array.isArray(data) ? data : [];
+  } catch (error) {
+    console.error('Failed to fetch payment history:', error);
+  } finally {
+    loadingHistory.value = false;
+  }
 };
 
 const submitPayment = async () => {
