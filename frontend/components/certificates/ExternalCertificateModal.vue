@@ -10,22 +10,24 @@
         <v-form ref="formRef" v-model="valid" @submit.prevent="submit">
           <v-row dense>
             <v-col cols="12">
-              <v-text-field
+              <v-combobox
                 v-model="form.certificate_name"
+                :items="certificateNameOptions"
                 label="Certificate/Course Name *"
+                placeholder="Select or enter certificate name"
                 variant="outlined"
                 density="comfortable"
                 :rules="[v => !!v || 'Name is required']"
                 required
                 :readonly="readonly"
-              ></v-text-field>
+              ></v-combobox>
             </v-col>
 
             <v-col cols="12">
               <v-text-field
                 v-model="form.issuer"
                 label="Issuing Organization/Platform *"
-                placeholder="e.g. Coursera, Udemy, Microsoft"
+                placeholder="Brix Certifications"
                 variant="outlined"
                 density="comfortable"
                 :rules="[v => !!v || 'Issuer is required']"
@@ -45,14 +47,15 @@
             </v-col>
 
             <v-col cols="12" md="6">
-              <v-text-field
+              <v-combobox
                 v-model="form.verification_url"
+                :items="verificationUrlOptions"
                 label="Verification URL"
-                placeholder="https://"
+                placeholder="Select or enter https://"
                 variant="outlined"
                 density="comfortable"
                 :readonly="readonly"
-              ></v-text-field>
+              ></v-combobox>
             </v-col>
 
             <v-col cols="12" md="6">
@@ -139,7 +142,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, watch, onMounted } from 'vue';
 import { useApi } from '@/composables/useApi';
 
 const props = defineProps({
@@ -161,10 +164,34 @@ const isEditing = ref(false);
 const existingFile = ref('');
 
 const file = ref<File[]>([]);
+const certificateNameOptions = ref<string[]>([]);
+const verificationUrlOptions = ref<string[]>([]);
+
+const fetchCertificateOptions = async () => {
+  try {
+    const { data } = await api.get('/public/config');
+    if (data?.international_certificate_names && typeof data.international_certificate_names === 'string') {
+      certificateNameOptions.value = data.international_certificate_names
+        .split(',')
+        .map((s: string) => s.trim())
+        .filter(Boolean);
+    }
+    if (data?.international_verification_urls && typeof data.international_verification_urls === 'string') {
+      verificationUrlOptions.value = data.international_verification_urls
+        .split(',')
+        .map((s: string) => s.trim())
+        .filter(Boolean);
+    }
+  } catch (e) {
+    console.warn('Failed to fetch international certificate options:', e);
+  }
+};
+
+onMounted(fetchCertificateOptions);
 
 const form = ref({
   certificate_name: '',
-  issuer: '',
+  issuer: 'Brix Certifications',
   credential_id: '',
   issue_date: '',
   expiry_date: '',
@@ -176,6 +203,7 @@ const form = ref({
 watch(() => props.modelValue, (val) => {
   dialog.value = val;
   if (val) {
+    fetchCertificateOptions();
     if (props.certificate) {
       isEditing.value = true;
       existingFile.value = props.certificate.file_url || '';
@@ -189,7 +217,7 @@ watch(() => props.modelValue, (val) => {
 
       form.value = {
         certificate_name: props.certificate.certificate_name || '',
-        issuer: props.certificate.issuer || '',
+        issuer: props.certificate.issuer || 'Brix Certifications',
         credential_id: props.certificate.credential_id || '',
         issue_date: props.certificate.issue_date ? new Date(props.certificate.issue_date).toISOString().substr(0, 10) : '',
         expiry_date: props.certificate.expiry_date ? new Date(props.certificate.expiry_date).toISOString().substr(0, 10) : '',
@@ -203,7 +231,7 @@ watch(() => props.modelValue, (val) => {
       existingFile.value = '';
       form.value = {
         certificate_name: '',
-        issuer: '',
+        issuer: 'Brix Certifications',
         credential_id: '',
         issue_date: '',
         expiry_date: '',

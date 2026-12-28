@@ -171,6 +171,37 @@
               ></v-combobox>
               <div class="text-caption text-secondary mt-1">These options will appear in the Education Level dropdown on the student registration and settings forms.</div>
             </div>
+
+            <v-divider class="my-6"></v-divider>
+
+            <h3 class="text-subtitle-1 font-weight-bold mb-4">International Certificate Options</h3>
+            <div class="mb-6">
+              <v-combobox
+                v-model="form.international_certificate_names"
+                label="Certificate / Course Names"
+                chips
+                multiple
+                clearable
+                variant="outlined"
+                hint="Type a certificate name and press Enter to add it."
+                persistent-hint
+              ></v-combobox>
+              <div class="text-caption text-secondary mt-1">These names will appear in the Certificate/Course Name selection dropdown when adding an international certificate.</div>
+            </div>
+            <div class="mb-2">
+              <v-combobox
+                v-model="form.international_verification_urls"
+                label="Verification URLs"
+                chips
+                multiple
+                clearable
+                variant="outlined"
+                placeholder="https://..."
+                hint="Type a verification URL and press Enter to add it."
+                persistent-hint
+              ></v-combobox>
+              <div class="text-caption text-secondary mt-1">These URLs will appear in the Verification URL selection dropdown when adding an international certificate.</div>
+            </div>
           </div>
 
           <!-- Email Tab -->
@@ -825,6 +856,16 @@ const fetchData = async () => {
     } else {
       configMap.education_levels = [];
     }
+    if (configMap.international_certificate_names && typeof configMap.international_certificate_names === 'string') {
+      configMap.international_certificate_names = configMap.international_certificate_names.split(',').map((s: string) => s.trim()).filter(Boolean);
+    } else {
+      configMap.international_certificate_names = [];
+    }
+    if (configMap.international_verification_urls && typeof configMap.international_verification_urls === 'string') {
+      configMap.international_verification_urls = configMap.international_verification_urls.split(',').map((s: string) => s.trim()).filter(Boolean);
+    } else {
+      configMap.international_verification_urls = [];
+    }
     configMap.course_show_rating = configMap.course_show_rating === 'true' || configMap.course_show_rating === '1';
     configMap.course_show_students = configMap.course_show_students === 'true' || configMap.course_show_students === '1';
     configMap.ad_popup_enabled = configMap.ad_popup_enabled === 'true' || configMap.ad_popup_enabled === '1';
@@ -957,6 +998,12 @@ const save = async () => {
     }
     if (Array.isArray(payload.education_levels)) {
       payload.education_levels = payload.education_levels.join(', ');
+    }
+    if (Array.isArray(payload.international_certificate_names)) {
+      payload.international_certificate_names = payload.international_certificate_names.join(', ');
+    }
+    if (Array.isArray(payload.international_verification_urls)) {
+      payload.international_verification_urls = payload.international_verification_urls.join(', ');
     }
     
     payload.course_show_rating = payload.course_show_rating ? 'true' : 'false';

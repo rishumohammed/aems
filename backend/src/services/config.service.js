@@ -82,7 +82,7 @@ export class ConfigService {
         let group = 'branding';
         if (['razorpay_key_id', 'razorpay_key_secret', 'razorpay_webhook_secret', 'payment_allow_partial_access', 'payment_restrict_certificate', 'payment_restrict_exam', 'online_payments_enabled'].includes(key)) {
           group = 'payments';
-        } else if (['course_languages', 'course_show_rating', 'course_show_students', 'education_levels'].includes(key)) {
+        } else if (['course_languages', 'course_show_rating', 'course_show_students', 'education_levels', 'international_certificate_names', 'international_verification_urls'].includes(key)) {
           group = 'lms';
         } else if (['email_sending_enabled', 'notification_emails_enabled', 'resend_api_key', 'resend_from_name', 'resend_from_email', 'brevo_api_key', 'brevo_from_name', 'brevo_from_email', 'smtp_pass', 'smtp_from_name', 'smtp_from_email'].includes(key)) {
           group = 'email';
