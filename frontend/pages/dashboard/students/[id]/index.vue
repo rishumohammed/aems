@@ -1,6 +1,6 @@
 <template>
-  <v-container v-if="!loading" fluid class="pa-6">
-    <div class="mb-6">
+  <v-container v-if="!loading" fluid class="pa-3 pa-sm-6">
+    <div class="mb-4 mb-sm-6">
       <v-btn variant="text" color="primary" prepend-icon="mdi-arrow-left" class="px-0 font-weight-bold" @click="navigateTo('/dashboard/students')">
         Back to Students
       </v-btn>
@@ -18,8 +18,8 @@
     />
 
     <!-- Main Tabs Section -->
-    <v-card class="rounded-xl mt-8 overflow-hidden border" elevation="0">
-      <v-tabs v-model="tab" color="primary" class="border-b bg-grey-lighten-5">
+    <v-card class="rounded-xl mt-6 mt-md-8 overflow-hidden border" elevation="0">
+      <v-tabs v-model="tab" color="primary" show-arrows class="border-b bg-grey-lighten-5">
         <v-tab value="overview" class="text-capitalize font-weight-bold">Overview</v-tab>
         <v-tab value="courses" class="text-capitalize font-weight-bold" v-if="authStore.userRole !== 'finance_staff'">Courses</v-tab>
         <v-tab value="payments" class="text-capitalize font-weight-bold">Payments</v-tab>
@@ -29,7 +29,7 @@
         <v-tab value="social" class="text-capitalize font-weight-bold" v-if="authStore.userRole !== 'finance_staff'">Social Follows</v-tab>
       </v-tabs>
 
-      <v-card-text class="pa-6 pa-md-8">
+      <v-card-text class="pa-3 pa-sm-6 pa-md-8">
         <v-window v-model="tab">
           <!-- Overview Tab -->
           <v-window-item value="overview">

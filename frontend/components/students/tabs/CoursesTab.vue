@@ -5,15 +5,16 @@
       :headers="headers"
       :items="enrollments"
       :loading="loading"
+      :mobile="smAndDown"
       class="elevation-0 rounded-xl border courses-table"
     >
       <!-- Course Column -->
       <template v-slot:item.course="{ item }">
-        <div class="d-flex align-center py-2" style="min-width: 240px;">
+        <div class="d-flex align-center py-2 course-cell">
           <v-avatar size="44" rounded="lg" class="mr-3 bg-grey-lighten-4 border flex-shrink-0">
             <v-img :src="item.thumbnail_url || '/placeholder-course.png'" cover></v-img>
           </v-avatar>
-          <div class="overflow-hidden">
+          <div class="overflow-hidden" style="min-width: 0;">
             <div class="text-subtitle-2 font-weight-bold text-truncate max-width-280">{{ item.title }}</div>
             <div class="text-caption text-grey d-flex align-center gap-1 mt-0-5">
               <v-icon size="13" color="grey">mdi-account-tie</v-icon>
@@ -410,7 +411,10 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import { useDisplay } from 'vuetify';
 import dayjs from 'dayjs';
+
+const { smAndDown } = useDisplay();
 
 const props = defineProps({
   enrollments: { type: Array, required: true },
@@ -612,18 +616,34 @@ onMounted(() => {
 
 <style scoped>
 .max-width-280 {
-  max-width: 280px;
+  max-width: 100%;
+}
+.course-cell {
+  min-width: 0;
 }
 .billing-cell {
-  min-width: 210px;
-  white-space: nowrap;
+  min-width: 0;
 }
 .courses-table :deep(th) {
   font-weight: 700 !important;
   color: #475569 !important;
-  white-space: nowrap !important;
 }
 .courses-table :deep(td) {
   vertical-align: middle !important;
+}
+@media (min-width: 960px) {
+  .max-width-280 {
+    max-width: 280px;
+  }
+  .course-cell {
+    min-width: 240px;
+  }
+  .billing-cell {
+    min-width: 210px;
+    white-space: nowrap;
+  }
+  .courses-table :deep(th) {
+    white-space: nowrap !important;
+  }
 }
 </style>

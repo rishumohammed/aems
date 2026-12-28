@@ -1,12 +1,12 @@
 <template>
-  <v-dialog v-model="dialog" max-width="600" persistent scrollable>
-    <v-card class="rounded-xl overflow-hidden d-flex flex-column" max-height="90vh">
-      <div class="pa-6 border-b d-flex align-center justify-space-between bg-grey-lighten-4 flex-shrink-0">
+  <v-dialog v-model="dialog" max-width="600" :fullscreen="smAndDown" persistent scrollable>
+    <v-card class="rounded-xl overflow-hidden d-flex flex-column" :max-height="smAndDown ? '100vh' : '90vh'">
+      <div class="pa-4 pa-sm-6 border-b d-flex align-center justify-space-between bg-grey-lighten-4 flex-shrink-0">
         <h3 class="text-h6 font-weight-bold">{{ readonly ? 'View Certificate' : (isEditing ? 'Edit Certificate' : 'Add International Certificate') }}</h3>
         <v-btn icon="mdi-close" variant="text" size="small" @click="close"></v-btn>
       </div>
 
-      <v-card-text class="pa-6">
+      <v-card-text class="pa-4 pa-sm-6">
         <v-form ref="formRef" v-model="valid" @submit.prevent="submit">
           <v-row dense>
             <v-col cols="12">
@@ -143,7 +143,10 @@
 
 <script setup lang="ts">
 import { ref, watch, onMounted } from 'vue';
+import { useDisplay } from 'vuetify';
 import { useApi } from '@/composables/useApi';
+
+const { smAndDown } = useDisplay();
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },

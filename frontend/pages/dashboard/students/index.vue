@@ -1,33 +1,33 @@
 <template>
-  <v-container fluid class="pa-6">
-    <div class="d-flex align-center justify-space-between mb-8">
+  <v-container fluid class="pa-3 pa-sm-6">
+    <div class="d-flex flex-column flex-sm-row align-start align-sm-center justify-space-between gap-4 mb-6 mb-md-8">
       <div>
-        <h1 class="text-h4 font-weight-bold mb-1">Students</h1>
-        <p class="text-grey-darken-1">Manage student lifecycles, progress, and billing.</p>
+        <h1 class="text-h5 text-sm-h4 font-weight-bold mb-1">Students</h1>
+        <p class="text-body-2 text-sm-body-1 text-grey-darken-1 mb-0">Manage student lifecycles, progress, and billing.</p>
       </div>
-      <div class="d-flex gap-3 flex-wrap">
-        <v-btn variant="outlined" rounded="lg" prepend-icon="mdi-file-export-outline" :loading="exporting" @click="exportCSV">
+      <div class="d-flex gap-2 flex-wrap w-100 w-sm-auto">
+        <v-btn variant="outlined" rounded="lg" prepend-icon="mdi-file-export-outline" :loading="exporting" @click="exportCSV" class="flex-grow-1 flex-sm-grow-0">
           Export CSV
         </v-btn>
         <template v-if="authStore.userRole !== 'finance_staff'">
-          <v-btn variant="outlined" rounded="lg" prepend-icon="mdi-file-import-outline">Import CSV</v-btn>
-          <v-btn color="primary" rounded="lg" prepend-icon="mdi-plus" @click="enrollModal = true">Enroll Student</v-btn>
+          <v-btn variant="outlined" rounded="lg" prepend-icon="mdi-file-import-outline" class="flex-grow-1 flex-sm-grow-0">Import CSV</v-btn>
+          <v-btn color="primary" rounded="lg" prepend-icon="mdi-plus" @click="enrollModal = true" class="flex-grow-1 flex-sm-grow-0">Enroll Student</v-btn>
         </template>
       </div>
     </div>
 
     <!-- KPI Cards for Super Admin -->
-    <v-row class="mb-6" v-if="authStore.userRole === 'super_admin'">
-      <v-col cols="12" sm="6" md="3">
+    <v-row dense class="mb-6" v-if="authStore.userRole === 'super_admin'">
+      <v-col cols="6" md="3">
         <KpiCard title="Total Students" :value="totalStudents" icon="mdi-account-group" color="blue" />
       </v-col>
-      <v-col cols="12" sm="6" md="3">
+      <v-col cols="6" md="3">
         <KpiCard title="Active Learners" :value="students.filter(s => s.status === 'active').length" icon="mdi-book-open-variant" color="green" subtitle="On this page" />
       </v-col>
-      <v-col cols="12" sm="6" md="3">
+      <v-col cols="6" md="3">
         <KpiCard title="Avg Progress" :value="Math.round(students.reduce((acc, s) => acc + (Number(s.avg_progress) || 0), 0) / (students.length || 1)) + '%'" icon="mdi-chart-line" color="purple" subtitle="On this page" />
       </v-col>
-      <v-col cols="12" sm="6" md="3">
+      <v-col cols="6" md="3">
         <KpiCard title="Pending Dues" :value="'₹' + students.reduce((acc, s) => acc + (Number(s.remaining_amount) || 0), 0).toLocaleString()" icon="mdi-cash-clock" color="orange" subtitle="On this page" />
       </v-col>
     </v-row>
@@ -105,18 +105,19 @@
         :items="students"
         :items-length="totalStudents"
         :loading="loading"
+        :mobile="smAndDown"
         @update:options="onOptionsUpdate"
         hover
         class="student-table"
       >
         <template v-slot:item.name="{ item }">
-          <div class="d-flex align-center py-3">
-            <v-avatar :color="getAvatarColor(item.name)" size="40" class="mr-3 text-white font-weight-bold">
+          <div class="d-flex align-center py-2 py-sm-3" style="min-width: 0;">
+            <v-avatar :color="getAvatarColor(item.name)" size="40" class="mr-3 text-white font-weight-bold flex-shrink-0">
               {{ getInitials(item.name) }}
             </v-avatar>
-            <div>
-              <div class="text-subtitle-2 font-weight-bold">{{ item.name }}</div>
-              <div class="text-caption text-grey mb-1">{{ item.email }}</div>
+            <div style="min-width: 0;">
+              <div class="text-subtitle-2 font-weight-bold text-break">{{ item.name }}</div>
+              <div class="text-caption text-grey mb-1 text-break">{{ item.email }}</div>
               
               <div class="mt-1 d-flex flex-wrap align-center gap-2" v-if="item.total_amount > 0">
                 <v-chip :color="getPaymentColor(item.payment_status)" size="x-small" class="text-uppercase font-weight-bold" variant="flat">
@@ -246,10 +247,12 @@
 </template>
 
 <script setup>
+import { useDisplay } from 'vuetify';
 import ManualEnrollModal from '@/components/enrollments/ManualEnrollModal.vue';
 
 const api = useApi();
 const authStore = useAuthStore();
+const { smAndDown } = useDisplay();
 
 const loading = ref(false);
 const exporting = ref(false);

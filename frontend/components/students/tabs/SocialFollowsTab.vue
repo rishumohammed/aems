@@ -2,9 +2,9 @@
   <div>
     <!-- Statistics Card -->
     <v-card class="rounded-xl border shadow-sm mb-6 overflow-hidden">
-      <div class="pa-6 border-b bg-primary-lighten-5 d-flex align-center justify-space-between flex-wrap gap-4">
+      <div class="pa-4 pa-sm-6 border-b bg-primary-lighten-5 d-flex align-center justify-space-between flex-wrap gap-4">
         <div>
-          <h3 class="text-h5 font-weight-bold">Community Engagement</h3>
+          <h3 class="text-h6 text-sm-h5 font-weight-bold">Community Engagement</h3>
           <p class="text-secondary text-body-2 mb-0">Overview of the student's participation in official social channels.</p>
         </div>
         <div class="text-right">
@@ -27,27 +27,28 @@
     </v-card>
 
     <!-- Filters -->
-    <div class="d-flex align-center gap-4 mb-6 flex-wrap">
-      <v-text-field
-        v-model="searchQuery"
-        label="Search platform..."
-        prepend-inner-icon="mdi-magnify"
-        variant="outlined"
-        density="comfortable"
-        hide-details
-        class="flex-grow-1"
-        style="max-width: 300px;"
-      ></v-text-field>
-      <v-select
-        v-model="statusFilter"
-        :items="statusOptions"
-        label="Status Filter"
-        variant="outlined"
-        density="comfortable"
-        hide-details
-        style="max-width: 200px;"
-      ></v-select>
-    </div>
+    <v-row dense class="mb-6">
+      <v-col cols="12" sm="6" md="4">
+        <v-text-field
+          v-model="searchQuery"
+          label="Search platform..."
+          prepend-inner-icon="mdi-magnify"
+          variant="outlined"
+          density="comfortable"
+          hide-details
+        ></v-text-field>
+      </v-col>
+      <v-col cols="12" sm="6" md="3">
+        <v-select
+          v-model="statusFilter"
+          :items="statusOptions"
+          label="Status Filter"
+          variant="outlined"
+          density="comfortable"
+          hide-details
+        ></v-select>
+      </v-col>
+    </v-row>
 
     <!-- Grid Layout -->
     <v-row v-if="filteredPlatforms.length > 0">

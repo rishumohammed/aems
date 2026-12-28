@@ -1,5 +1,5 @@
 <template>
-  <v-dialog v-model="isOpen" max-width="600px" persistent>
+  <v-dialog v-model="isOpen" max-width="600px" :fullscreen="smAndDown" scrollable persistent>
     <v-card class="rounded-xl">
       <v-toolbar color="primary" flat>
         <v-toolbar-title class="text-h6 font-weight-bold text-white">
@@ -9,7 +9,7 @@
         <v-btn icon="mdi-close" color="white" variant="text" @click="close"></v-btn>
       </v-toolbar>
 
-      <v-card-text class="pa-6">
+      <v-card-text class="pa-4 pa-sm-6">
         <v-alert
           v-if="errorMessage"
           type="error"
@@ -172,6 +172,10 @@
 </template>
 
 <script setup>
+import { useDisplay } from 'vuetify';
+
+const { smAndDown } = useDisplay();
+
 const props = defineProps({
   modelValue: Boolean,
   initialStudentId: String,

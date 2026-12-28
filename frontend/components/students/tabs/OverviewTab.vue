@@ -90,7 +90,7 @@
               <v-list-item class="px-0 mb-1">
                 <div class="d-flex flex-column align-start">
                   <span class="text-caption text-grey-darken-1 font-weight-medium text-uppercase mb-1">Username</span>
-                  <span class="text-body-2 font-weight-medium text-high-emphasis">{{ student.email }}</span>
+                  <span class="text-body-2 font-weight-medium text-high-emphasis" style="word-break: break-word;">{{ student.email }}</span>
                 </div>
               </v-list-item>
 

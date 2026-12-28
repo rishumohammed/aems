@@ -1,6 +1,6 @@
 <template>
   <div class="certificates-tab">
-    <v-tabs v-model="tab" color="primary" class="mb-6">
+    <v-tabs v-model="tab" color="primary" show-arrows class="mb-6">
       <v-tab value="system" class="text-capitalize font-weight-bold">System Certificates</v-tab>
       <v-tab value="external" class="text-capitalize font-weight-bold">International Certificates</v-tab>
     </v-tabs>
@@ -12,6 +12,7 @@
           :headers="headers"
           :items="certificates"
           :loading="loading"
+          :mobile="smAndDown"
           class="elevation-0 rounded-xl border"
         >
           <template v-slot:item.cert_number="{ item }">
@@ -57,7 +58,7 @@
       <!-- External / International Certificates -->
       <v-window-item value="external">
         <div class="d-flex justify-end mb-4">
-          <v-btn color="primary" prepend-icon="mdi-plus" rounded="lg" class="text-none" @click="openExternalModal()">
+          <v-btn color="primary" prepend-icon="mdi-plus" rounded="lg" class="text-none w-100 w-sm-auto" @click="openExternalModal()">
             Add International Certificate
           </v-btn>
         </div>
@@ -65,6 +66,7 @@
           :headers="externalHeaders"
           :items="externalCertificates"
           :loading="loadingExternal"
+          :mobile="smAndDown"
           class="elevation-0 rounded-xl border"
         >
           <template v-slot:item.certificate_name="{ item }">
@@ -127,8 +129,11 @@
 
 <script setup>
 import { ref } from 'vue';
+import { useDisplay } from 'vuetify';
 import ExternalCertificateModal from '@/components/certificates/ExternalCertificateModal.vue';
 import { useApi } from '@/composables/useApi';
+
+const { smAndDown } = useDisplay();
 
 const props = defineProps({
   certificates: { type: Array, required: true },

@@ -4,6 +4,7 @@
       :headers="headers"
       :items="applications"
       :loading="loading"
+      :mobile="smAndDown"
       class="elevation-0 rounded-xl border"
     >
       <template v-slot:item.job="{ item }">
@@ -45,6 +46,10 @@
 </template>
 
 <script setup>
+import { useDisplay } from 'vuetify';
+
+const { smAndDown } = useDisplay();
+
 const props = defineProps({
   applications: { type: Array, required: true },
   loading: { type: Boolean, default: false }

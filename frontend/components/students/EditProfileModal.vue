@@ -1,5 +1,5 @@
 <template>
-  <v-dialog :model-value="modelValue" @update:model-value="val => $emit('update:modelValue', val)" max-width="900px" persistent>
+  <v-dialog :model-value="modelValue" @update:model-value="val => $emit('update:modelValue', val)" max-width="900px" :fullscreen="smAndDown" scrollable persistent>
     <v-card class="rounded-xl overflow-hidden">
       <v-toolbar color="primary" flat>
         <v-toolbar-title class="text-h6 font-weight-bold text-white">Edit Student Profile</v-toolbar-title>
@@ -7,13 +7,13 @@
         <v-btn icon="mdi-close" color="white" variant="text" @click="$emit('update:modelValue', false)"></v-btn>
       </v-toolbar>
 
-      <v-tabs v-model="tab" color="primary" grow>
+      <v-tabs v-model="tab" color="primary" grow show-arrows>
         <v-tab value="personal">Personal Info</v-tab>
         <v-tab value="education">Education</v-tab>
         <v-tab value="experience">Experience</v-tab>
       </v-tabs>
 
-      <v-window v-model="tab" class="pa-6 overflow-y-auto" style="max-height: 70vh">
+      <v-window v-model="tab" class="pa-4 pa-sm-6 overflow-y-auto" style="max-height: 75vh">
         <!-- Personal Info Tab -->
         <v-window-item value="personal">
           <v-row>
@@ -133,6 +133,10 @@
 </template>
 
 <script setup>
+import { useDisplay } from 'vuetify';
+
+const { smAndDown } = useDisplay();
+
 const props = defineProps({
   modelValue: Boolean,
   student: { type: Object, required: true }

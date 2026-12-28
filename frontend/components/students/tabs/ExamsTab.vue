@@ -4,6 +4,7 @@
       :headers="headers"
       :items="attempts"
       :loading="loading"
+      :mobile="smAndDown"
       class="elevation-0 rounded-xl border"
     >
       <template v-slot:item.exam="{ item }">
@@ -67,6 +68,10 @@
 </template>
 
 <script setup>
+import { useDisplay } from 'vuetify';
+
+const { smAndDown } = useDisplay();
+
 const props = defineProps({
   attempts: { type: Array, required: true },
   loading: { type: Boolean, default: false }

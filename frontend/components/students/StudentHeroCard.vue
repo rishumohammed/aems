@@ -1,24 +1,24 @@
 <template>
   <v-card class="rounded-xl overflow-hidden" elevation="2">
-    <v-card-text class="pa-6 pa-md-8">
+    <v-card-text class="pa-4 pa-sm-6 pa-md-8">
       <v-row align="center">
         <v-col cols="12" md="auto" class="text-center">
-          <v-avatar size="100" :color="avatarColor" class="elevation-2 text-white">
-            <span class="text-h3 font-weight-bold">{{ initials }}</span>
+          <v-avatar :size="xs ? 76 : 100" :color="avatarColor" class="elevation-2 text-white">
+            <span :class="xs ? 'text-h4 font-weight-bold' : 'text-h3 font-weight-bold'">{{ initials }}</span>
           </v-avatar>
         </v-col>
         
-        <v-col class="text-center text-md-left mt-4 mt-md-0">
+        <v-col class="text-center text-md-left mt-2 mt-md-0">
           <div class="d-flex align-center justify-center justify-md-start flex-wrap gap-2 mb-2">
-            <h1 class="text-h4 font-weight-bold">{{ student.name }}</h1>
-            <v-chip size="small" :color="statusColor" variant="flat" class="text-uppercase font-weight-medium ml-2">
+            <h1 class="text-h5 text-sm-h4 font-weight-bold">{{ student.name }}</h1>
+            <v-chip size="small" :color="statusColor" variant="flat" class="text-uppercase font-weight-medium ml-1">
               {{ student.status }}
             </v-chip>
           </div>
           
           <div class="d-flex align-center justify-center justify-md-start flex-wrap gap-x-4 gap-y-2 text-secondary">
-            <div class="d-flex align-center">
-              <v-icon size="small" class="mr-1">mdi-email-outline</v-icon>
+            <div class="d-flex align-center text-break">
+              <v-icon size="small" class="mr-1 flex-shrink-0">mdi-email-outline</v-icon>
               <span class="text-body-2 font-weight-medium">{{ student.email }}</span>
             </div>
             <div class="d-flex align-center">
@@ -65,6 +65,10 @@
 </template>
 
 <script setup>
+import { useDisplay } from 'vuetify';
+
+const { xs } = useDisplay();
+
 const props = defineProps({
   student: { type: Object, required: true },
   enrollmentCount: { type: Number, default: 0 },

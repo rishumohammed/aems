@@ -1,8 +1,8 @@
 <template>
   <div class="payments-tab">
     <!-- KPIs -->
-    <v-row class="mb-6">
-      <v-col v-for="kpi in kpis" :key="kpi.label" cols="12" sm="6" md="3">
+    <v-row dense class="mb-6">
+      <v-col v-for="kpi in kpis" :key="kpi.label" cols="6" md="3">
         <KpiCard
           :title="kpi.label"
           :value="kpi.value"
@@ -17,6 +17,7 @@
       :headers="headers"
       :items="invoices"
       :loading="loading"
+      :mobile="smAndDown"
       class="elevation-0 rounded-xl border"
     >
       <template v-slot:item.amount="{ item }">
@@ -193,7 +194,8 @@
           <div v-else-if="paymentHistory.length === 0" class="pa-6 text-center text-grey border rounded-xl">
             No payment transactions recorded for this invoice.
           </div>
-          <v-table v-else density="comfortable" class="border rounded-xl">
+          <div v-else class="overflow-x-auto">
+            <v-table density="comfortable" class="border rounded-xl">
             <thead>
               <tr>
                 <th class="text-left text-caption font-weight-bold text-uppercase">Date</th>
@@ -211,6 +213,7 @@
               </tr>
             </tbody>
           </v-table>
+          </div>
         </v-card-text>
         <v-card-actions class="pa-4 pt-0">
           <v-spacer></v-spacer>
@@ -223,6 +226,9 @@
 
 <script setup>
 import { ref, computed } from 'vue';
+import { useDisplay } from 'vuetify';
+
+const { smAndDown } = useDisplay();
 
 const props = defineProps({
   invoices: { type: Array, required: true },
@@ -389,10 +395,14 @@ const submitPayment = async () => {
 .payments-tab :deep(th) {
   font-weight: 700 !important;
   color: #475569 !important;
-  white-space: nowrap !important;
 }
 .payments-tab :deep(td) {
   vertical-align: middle !important;
-  white-space: nowrap !important;
+}
+@media (min-width: 960px) {
+  .payments-tab :deep(th),
+  .payments-tab :deep(td) {
+    white-space: nowrap !important;
+  }
 }
 </style>
