@@ -305,7 +305,7 @@ const resetPassword = async () => {
   
   resettingPassword.value = true;
   try {
-    const { data } = await api.post(`/admin/users/${props.student.user_id || props.student.id}/reset-password`);
+    const { data } = await api.post(`/admin/students/${props.student.user_id || props.student.id}/reset-password`);
     resetCredentials.value = {
       password: data.temp_password,
       email: props.student.email

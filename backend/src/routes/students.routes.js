@@ -1,8 +1,11 @@
 import express from 'express';
+import bcrypt from 'bcryptjs';
 import { pool } from '../db/connection.js';
 import { v4 as uuidv4 } from 'uuid';
+import { authorizeRoles } from '../middleware/auth.js';
 import emailService from '../services/email.service.js';
 import invoiceService from '../services/invoice.service.js';
+import enrollmentService from '../services/enrollment.service.js';
 
 const router = express.Router();
 
@@ -181,6 +184,47 @@ router.put('/:id/profile', async (req, res) => {
   }
 });
 
+// Reset student password (super_admin & crm_agent, restricted to student accounts)
+router.post('/:id/reset-password', authorizeRoles('super_admin', 'crm_agent'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const [users] = await pool.query(
+      'SELECT id, name, email FROM users WHERE id = ? AND role = "student" AND deleted_at IS NULL',
+      [id]
+    );
+    if (users.length === 0) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+
+    const user = users[0];
+    const tempPassword = enrollmentService.generateTempPassword();
+    const hashedPassword = await bcrypt.hash(tempPassword, 10);
+
+    await pool.query(
+      `UPDATE users 
+       SET password_hash = ?, temp_password = ?, force_password_change = 1,
+           status = IF(status != 'suspended', 'active', status) 
+       WHERE id = ? AND role = 'student'`,
+      [hashedPassword, tempPassword, id]
+    );
+
+    try {
+      await emailService.sendWelcomeEmail(
+        { name: user.name, email: user.email },
+        { password: tempPassword },
+        'Password Reset'
+      );
+    } catch (err) {
+      console.error('Failed to send reset email:', err);
+    }
+
+    res.json({ message: 'Password reset successful', temp_password: tempPassword });
+  } catch (error) {
+    console.error('Error resetting student password:', error);
+    res.status(500).json({ message: error.message || 'Internal server error' });
+  }
+});
+
 // Get student invoices
 router.get('/:id/invoices', async (req, res) => {
   try {
@@ -253,6 +297,47 @@ router.post('/invoices/:invoiceId/record-payment', async (req, res) => {
     res.status(500).json({ message: 'Internal server error' });
   } finally {
     connection.release();
+  }
+});
+
+// Reset student password (super_admin & crm_agent, restricted to student accounts)
+router.post('/:id/reset-password', authorizeRoles('super_admin', 'crm_agent'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const [users] = await pool.query(
+      'SELECT id, name, email FROM users WHERE id = ? AND role = "student" AND deleted_at IS NULL',
+      [id]
+    );
+    if (users.length === 0) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+
+    const user = users[0];
+    const tempPassword = enrollmentService.generateTempPassword();
+    const hashedPassword = await bcrypt.hash(tempPassword, 10);
+
+    await pool.query(
+      `UPDATE users 
+       SET password_hash = ?, temp_password = ?, force_password_change = 1,
+           status = IF(status != 'suspended', 'active', status) 
+       WHERE id = ? AND role = 'student'`,
+      [hashedPassword, tempPassword, id]
+    );
+
+    try {
+      await emailService.sendWelcomeEmail(
+        { name: user.name, email: user.email },
+        { password: tempPassword },
+        'Password Reset'
+      );
+    } catch (err) {
+      console.error('Failed to send reset email:', err);
+    }
+
+    res.json({ message: 'Password reset successful', temp_password: tempPassword });
+  } catch (error) {
+    console.error('Error resetting student password:', error);
+    res.status(500).json({ message: error.message || 'Internal server error' });
   }
 });
 
