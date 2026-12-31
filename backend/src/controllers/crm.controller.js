@@ -473,7 +473,8 @@ export const CRMController = {
   async convertLead(req, res) {
     try {
       const { id } = req.params;
-      const { courseId, courseIds, pricing, payment } = req.body;
+      const { courseId, courseIds, pricing, payment, studyMode } = req.body;
+      const normalizedStudyMode = studyMode === 'offline' ? 'offline' : 'online';
       const idsToEnroll = courseIds || (courseId ? [courseId] : []);
       if (idsToEnroll.length === 0) return res.status(400).json({ message: 'No courses selected' });
 
@@ -535,7 +536,8 @@ export const CRMController = {
             amountPaid: parseFloat(allocatedAmount.toFixed(2))
           },
           convertedBy: req.user.id,
-          leadSource: lead.source
+          leadSource: lead.source,
+          studyMode: normalizedStudyMode
         });
         
         lastResult = result;

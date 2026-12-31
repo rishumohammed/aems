@@ -217,6 +217,12 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ message: 'Invalid email or password' });
     }
 
+    if (user.has_portal_access === 0 || !user.password_hash) {
+      return res.status(403).json({
+        message: 'Portal access is not enabled for offline student accounts. Please contact administration.'
+      });
+    }
+
     console.log('Hash in DB:', user?.password_hash);
     const isMatch = await bcrypt.compare(password, user.password_hash);
     console.log('Password match:', isMatch);
@@ -382,8 +388,8 @@ router.get('/me', authenticateJWT, async (req, res) => {
 router.post('/forgot-password', async (req, res) => {
   const { email } = req.body;
   try {
-    const [users] = await pool.query('SELECT id FROM users WHERE email = ?', [email]);
-    if (users.length === 0) {
+    const [users] = await pool.query('SELECT id, has_portal_access FROM users WHERE email = ?', [email]);
+    if (users.length === 0 || users[0].has_portal_access === 0) {
       // Don't reveal if user exists or not for security
       return res.json({ message: 'If an account with that email exists, we have sent a reset link.' });
     }

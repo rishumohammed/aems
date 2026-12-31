@@ -6,6 +6,31 @@ import invoiceService from './invoice.service.js';
 import { createNotification } from './notification.service.js';
 
 class EnrollmentService {
+  constructor() {
+    this._schemaEnsured = false;
+  }
+
+  /**
+   * Ensure offline student columns exist even if manual migration hasn't been executed yet
+   */
+  async ensureOfflineStudentSchema() {
+    if (this._schemaEnsured) return;
+    try {
+      const [userCols] = await pool.query("SHOW COLUMNS FROM users LIKE 'has_portal_access'");
+      if (userCols.length === 0) {
+        await pool.query("ALTER TABLE users MODIFY COLUMN password_hash VARCHAR(255) NULL");
+        await pool.query("ALTER TABLE users ADD COLUMN has_portal_access TINYINT(1) NOT NULL DEFAULT 1 AFTER status");
+      }
+      const [spCols] = await pool.query("SHOW COLUMNS FROM student_profiles LIKE 'study_mode'");
+      if (spCols.length === 0) {
+        await pool.query("ALTER TABLE student_profiles ADD COLUMN study_mode ENUM('online', 'offline') NOT NULL DEFAULT 'online' AFTER student_id");
+      }
+      this._schemaEnsured = true;
+    } catch (err) {
+      console.warn('EnrollmentService.ensureOfflineStudentSchema warning:', err.message);
+    }
+  }
+
   /**
    * Helper to generate a strong random password
    */
@@ -60,17 +85,19 @@ class EnrollmentService {
   /**
    * Ensure student has a readable Student ID assigned (called upon successful course enrollment)
    */
-  async ensureStudentId(connection = pool, studentId, studentData = {}, convertedBy = null, leadSource = null) {
+  async ensureStudentId(connection = pool, studentId, studentData = {}, convertedBy = null, leadSource = null, studyMode = 'online') {
+    const normalizedMode = studyMode === 'offline' ? 'offline' : 'online';
     const [profile] = await connection.query('SELECT student_id FROM student_profiles WHERE user_id = ?', [studentId]);
     if (profile.length > 0 && profile[0].student_id) {
-      if (studentData.education_level || studentData.college_name || studentData.college || studentData.gender || studentData.date_of_birth || studentData.address) {
+      if (studentData.education_level || studentData.college_name || studentData.college || studentData.gender || studentData.date_of_birth || studentData.address || studyMode) {
         await connection.query(
           `UPDATE student_profiles SET 
             education_level = COALESCE(education_level, ?),
             college_name = COALESCE(college_name, ?),
             gender = COALESCE(gender, ?),
             date_of_birth = COALESCE(date_of_birth, ?),
-            address = COALESCE(address, ?)
+            address = COALESCE(address, ?),
+            study_mode = ?
            WHERE user_id = ?`,
           [
             studentData.education_level || null,
@@ -78,6 +105,7 @@ class EnrollmentService {
             studentData.gender || null,
             studentData.date_of_birth || null,
             studentData.address || null,
+            normalizedMode,
             studentId
           ]
         );
@@ -90,6 +118,7 @@ class EnrollmentService {
       await connection.query(
         `UPDATE student_profiles SET 
           student_id = ?,
+          study_mode = ?,
           education_level = COALESCE(education_level, ?),
           college_name = COALESCE(college_name, ?),
           gender = COALESCE(gender, ?),
@@ -98,6 +127,7 @@ class EnrollmentService {
          WHERE user_id = ?`,
         [
           readableStudentId,
+          normalizedMode,
           studentData.education_level || null,
           studentData.college_name || studentData.college || null,
           studentData.gender || null,
@@ -108,11 +138,12 @@ class EnrollmentService {
       );
     } else {
       await connection.query(
-        `INSERT INTO student_profiles (user_id, student_id, converted_by, lead_source, education_level, college_name, gender, date_of_birth, address) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO student_profiles (user_id, student_id, study_mode, converted_by, lead_source, education_level, college_name, gender, date_of_birth, address) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           studentId, 
-          readableStudentId, 
+          readableStudentId,
+          normalizedMode,
           convertedBy || null, 
           leadSource || 'direct', 
           studentData.education_level || null, 
@@ -129,83 +160,98 @@ class EnrollmentService {
   /**
    * Core enrollment logic shared by CRM, Self-Enroll, and Manual Enroll
    */
-  async enrollStudent({ leadId, studentData, courseId, pricing, payment, convertedBy, leadSource }) {
+  async enrollStudent({ leadId, studentData, courseId, pricing, payment, convertedBy, leadSource, studyMode = 'online' }) {
+    await this.ensureOfflineStudentSchema();
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
 
+      const normalizedMode = studyMode === 'offline' ? 'offline' : 'online';
       let studentId = studentData?.id;
       let tempPassword = null;
       let readableStudentId = null;
+      let hasPortalAccess = normalizedMode === 'online';
 
       // 1. Create or Identify User & Ensure Student ID on active enrollment
       if (!studentId) {
         // Check if user already exists by email
         const [existing] = await connection.query(
-          'SELECT id, role, status, temp_password, last_login_at FROM users WHERE email = ?',
+          'SELECT id, role, status, temp_password, last_login_at, has_portal_access FROM users WHERE email = ?',
           [studentData.email]
         );
         if (existing.length > 0) {
           studentId = existing[0].id;
           const existingUser = existing[0];
+          hasPortalAccess = existingUser.has_portal_access !== 0;
 
           const [[{ cnt: priorEnrollments }]] = await connection.query(
             'SELECT COUNT(*) as cnt FROM enrollments WHERE student_id = ? AND status IN ("active", "completed")',
             [studentId]
           );
 
-          // On a user's first enrollment, ensure they receive credentials if they were a visitor or never logged in with their temp password
+          // On a user's first enrollment, ensure they receive credentials only for online mode
           const isFirstEnrollment = priorEnrollments === 0;
-          const shouldProvisionCredentials = isFirstEnrollment && (
+          const shouldProvisionCredentials = normalizedMode === 'online' && isFirstEnrollment && (
             existingUser.role === 'visitor' ||
+            existingUser.has_portal_access === 0 ||
             (!existingUser.last_login_at && !!existingUser.temp_password)
           );
 
           if (shouldProvisionCredentials) {
+            hasPortalAccess = true;
             if (existingUser.temp_password && !existingUser.last_login_at) {
               tempPassword = existingUser.temp_password;
-              if (existingUser.role !== 'student' || existingUser.status !== 'active') {
-                await connection.query(
-                  'UPDATE users SET role = "student", status = "active" WHERE id = ?',
-                  [studentId]
-                );
-              }
+              await connection.query(
+                'UPDATE users SET role = "student", status = "active", has_portal_access = 1 WHERE id = ?',
+                [studentId]
+              );
             } else {
               tempPassword = this.generateTempPassword();
               const hashedPassword = await bcrypt.hash(tempPassword, 10);
               await connection.query(
-                'UPDATE users SET role = "student", status = "active", password_hash = ?, temp_password = ?, force_password_change = 1 WHERE id = ?',
+                'UPDATE users SET role = "student", status = "active", has_portal_access = 1, password_hash = ?, temp_password = ?, force_password_change = 1 WHERE id = ?',
                 [hashedPassword, tempPassword, studentId]
               );
             }
           } else if (existingUser.role !== 'student' || existingUser.status !== 'active') {
-            // Switch primary role to 'student' and reactivate as 'active' so they appear in students list and can log in
+            // Switch primary role to 'student' and reactivate as 'active' so they appear in students list
             await connection.query(
               'UPDATE users SET role = "student", status = "active" WHERE id = ?',
               [studentId]
             );
           }
 
-          readableStudentId = await this.ensureStudentId(connection, studentId, studentData, convertedBy, leadSource);
+          readableStudentId = await this.ensureStudentId(connection, studentId, studentData, convertedBy, leadSource, normalizedMode);
         } else {
           studentId = uuidv4();
-          tempPassword = this.generateTempPassword();
-          const hashedPassword = await bcrypt.hash(tempPassword, 10);
-          
-          await connection.query(
-            'INSERT INTO users (id, role, name, email, password_hash, temp_password, phone, status, force_password_change) VALUES (?, "student", ?, ?, ?, ?, ?, "active", 1)',
-            [studentId, studentData.name || null, studentData.email || null, hashedPassword, tempPassword, studentData.phone || null]
-          );
+          if (normalizedMode === 'online') {
+            tempPassword = this.generateTempPassword();
+            const hashedPassword = await bcrypt.hash(tempPassword, 10);
+            hasPortalAccess = true;
+
+            await connection.query(
+              'INSERT INTO users (id, role, name, email, password_hash, temp_password, phone, status, has_portal_access, force_password_change) VALUES (?, "student", ?, ?, ?, ?, ?, "active", 1, 1)',
+              [studentId, studentData.name || null, studentData.email || null, hashedPassword, tempPassword, studentData.phone || null]
+            );
+          } else {
+            // Offline student: no portal login account by default
+            hasPortalAccess = false;
+            await connection.query(
+              'INSERT INTO users (id, role, name, email, password_hash, temp_password, phone, status, has_portal_access, force_password_change) VALUES (?, "student", ?, ?, NULL, NULL, ?, "active", 0, 0)',
+              [studentId, studentData.name || null, studentData.email || null, studentData.phone || null]
+            );
+          }
 
           readableStudentId = await this.generateNextStudentId(connection);
 
           // Create student profile
           await connection.query(
-            `INSERT INTO student_profiles (user_id, student_id, converted_by, lead_source, education_level, college_name, gender, date_of_birth, address) 
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO student_profiles (user_id, student_id, study_mode, converted_by, lead_source, education_level, college_name, gender, date_of_birth, address) 
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               studentId, 
-              readableStudentId, 
+              readableStudentId,
+              normalizedMode,
               convertedBy || null, 
               leadSource || null, 
               studentData.education_level || null, 
@@ -218,14 +264,17 @@ class EnrollmentService {
         }
       } else {
         // When studentId is provided directly, ensure role is 'student' and status is 'active'
-        const [uRows] = await connection.query('SELECT role, status FROM users WHERE id = ?', [studentId]);
-        if (uRows.length > 0 && (uRows[0].role !== 'student' || uRows[0].status !== 'active')) {
-          await connection.query(
-            'UPDATE users SET role = "student", status = "active" WHERE id = ?',
-            [studentId]
-          );
+        const [uRows] = await connection.query('SELECT role, status, has_portal_access FROM users WHERE id = ?', [studentId]);
+        if (uRows.length > 0) {
+          hasPortalAccess = uRows[0].has_portal_access !== 0;
+          if (uRows[0].role !== 'student' || uRows[0].status !== 'active') {
+            await connection.query(
+              'UPDATE users SET role = "student", status = "active" WHERE id = ?',
+              [studentId]
+            );
+          }
         }
-        readableStudentId = await this.ensureStudentId(connection, studentId, studentData, convertedBy, leadSource || 'direct');
+        readableStudentId = await this.ensureStudentId(connection, studentId, studentData, convertedBy, leadSource || 'direct', normalizedMode);
       }
 
       // 2. Check for existing enrollment
@@ -298,10 +347,10 @@ class EnrollmentService {
           let title = '';
           let body = '';
           
-          if (paymentStatus === 'paid') {
+          if (hasPortalAccess && paymentStatus === 'paid') {
             title = 'Course Fully Paid: ' + courseTitle;
             body = `Hi ${studentName}, your payment for ${courseTitle} is now complete. Total paid: ₹${amount.toLocaleString()}.`;
-          } else if (paymentStatus === 'partial') {
+          } else if (hasPortalAccess && paymentStatus === 'partial') {
             title = 'Partial Payment Received';
             body = `Hi ${studentName}, we have received your initial payment of ₹${amountPaid.toLocaleString()} for ${courseTitle}. Your remaining balance is ₹${balanceDue.toLocaleString()}.`;
             
@@ -320,7 +369,7 @@ class EnrollmentService {
                 console.error('Failed to send balance due notification:', err);
               }
             }, 1000);
-          } else if (amountPaid === 0) {
+          } else if (hasPortalAccess && amountPaid === 0) {
             title = 'Invoice Created';
             body = `Hi ${studentName}, an invoice has been generated for ${courseTitle}. Amount due: ₹${amount.toLocaleString()}.`;
           }
@@ -375,7 +424,16 @@ class EnrollmentService {
         });
       }
 
-      return { studentId, enrollmentId, invoiceId, tempPassword, readableStudentId, email: studentData.email };
+      return {
+        studentId,
+        enrollmentId,
+        invoiceId,
+        tempPassword,
+        readableStudentId,
+        email: studentData.email,
+        studyMode: normalizedMode,
+        hasPortalAccess
+      };
 
     } catch (error) {
       await connection.rollback();

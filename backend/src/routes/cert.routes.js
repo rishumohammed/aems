@@ -73,7 +73,7 @@ router.post('/external', authenticateJWT, upload.single('file'), async (req, res
     
     // Determine target student ID
     let targetStudentId = req.user.id;
-    if ((req.user.role === 'super_admin' || req.user.role === 'tutor') && student_id) {
+    if ((req.user.role === 'super_admin' || req.user.role === 'tutor' || req.user.role === 'crm_agent') && student_id) {
       targetStudentId = student_id;
     }
     
@@ -119,7 +119,7 @@ router.put('/external/:id', authenticateJWT, upload.single('file'), async (req, 
     
     // Determine target student ID
     let targetStudentId = req.user.id;
-    if ((req.user.role === 'super_admin' || req.user.role === 'tutor') && student_id) {
+    if ((req.user.role === 'super_admin' || req.user.role === 'tutor' || req.user.role === 'crm_agent') && student_id) {
       targetStudentId = student_id;
     }
 
@@ -169,7 +169,7 @@ router.delete('/external/:id', authenticateJWT, async (req, res) => {
     
     // Determine target student ID
     let targetStudentId = req.user.id;
-    if ((req.user.role === 'super_admin' || req.user.role === 'tutor') && student_id) {
+    if ((req.user.role === 'super_admin' || req.user.role === 'tutor' || req.user.role === 'crm_agent') && student_id) {
       targetStudentId = student_id;
     }
 

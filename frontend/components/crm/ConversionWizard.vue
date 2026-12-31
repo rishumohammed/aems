@@ -20,8 +20,14 @@
         <div v-if="isConverted && convertedCredentials" class="pa-6">
           <div class="text-center mb-6">
             <v-icon size="64" color="success" class="mb-2">mdi-check-circle-outline</v-icon>
-            <h2 class="text-h5 font-weight-bold text-success">Student Created Successfully</h2>
-            <p class="text-subtitle-2 text-grey">Lead has been converted to student and credentials generated.</p>
+            <h2 class="text-h5 font-weight-bold text-success">
+              {{ convertedCredentials.studyMode === 'offline' ? 'Offline Student Created Successfully' : 'Student Created Successfully' }}
+            </h2>
+            <p class="text-subtitle-2 text-grey">
+              {{ convertedCredentials.studyMode === 'offline'
+                ? 'Lead has been converted to an offline student without portal login credentials.'
+                : 'Lead has been converted to student and credentials generated.' }}
+            </p>
           </div>
 
           <v-card variant="flat" border class="pa-4 rounded-lg bg-grey-lighten-4 mb-6">
@@ -31,10 +37,16 @@
                 <span class="text-body-1 font-weight-bold text-primary">{{ convertedCredentials.readableStudentId }}</span>
               </v-col>
               <v-col cols="12" class="d-flex align-center py-2 border-b">
-                <span class="text-subtitle-2 font-weight-bold text-grey-darken-1 mr-4" style="width: 150px;">Username:</span>
-                <span class="text-body-1 font-weight-medium">{{ convertedCredentials.email }}</span>
+                <span class="text-subtitle-2 font-weight-bold text-grey-darken-1 mr-4" style="width: 150px;">Student Mode:</span>
+                <v-chip :color="convertedCredentials.studyMode === 'offline' ? 'deep-orange' : 'primary'" size="small" variant="tonal" class="text-uppercase font-weight-bold">
+                  {{ convertedCredentials.studyMode === 'offline' ? 'Offline (No Portal Account)' : 'Online (E-Learning)' }}
+                </v-chip>
               </v-col>
-              <v-col cols="12" class="d-flex align-center py-2">
+              <v-col cols="12" class="d-flex align-center py-2" :class="{ 'border-b': !!convertedCredentials.tempPassword }">
+                <span class="text-subtitle-2 font-weight-bold text-grey-darken-1 mr-4" style="width: 150px;">Email:</span>
+                <span class="text-body-1 font-weight-medium">{{ convertedCredentials.email || 'N/A' }}</span>
+              </v-col>
+              <v-col v-if="convertedCredentials.tempPassword" cols="12" class="d-flex align-center py-2">
                 <span class="text-subtitle-2 font-weight-bold text-grey-darken-1 mr-4" style="width: 150px;">Temporary Password:</span>
                 <span class="text-body-1 font-weight-bold text-success font-mono d-flex align-center">
                   {{ convertedCredentials.tempPassword }}
@@ -45,36 +57,38 @@
           </v-card>
 
           <v-row class="ma-0 justify-center gap-2">
-            <v-btn
-              color="grey-darken-3"
-              variant="flat"
-              prepend-icon="mdi-content-copy"
-              class="text-capitalize rounded-lg px-4"
-              @click="copyCredentials"
-            >
-              Copy Credentials
-            </v-btn>
+            <template v-if="convertedCredentials.tempPassword">
+              <v-btn
+                color="grey-darken-3"
+                variant="flat"
+                prepend-icon="mdi-content-copy"
+                class="text-capitalize rounded-lg px-4"
+                @click="copyCredentials"
+              >
+                Copy Credentials
+              </v-btn>
 
-            <v-btn
-              color="primary"
-              variant="flat"
-              prepend-icon="mdi-email-outline"
-              class="text-capitalize rounded-lg px-4"
-              @click="sendWelcomeEmail"
-              :loading="sendingEmail"
-            >
-              Send Email
-            </v-btn>
+              <v-btn
+                color="primary"
+                variant="flat"
+                prepend-icon="mdi-email-outline"
+                class="text-capitalize rounded-lg px-4"
+                @click="sendWelcomeEmail"
+                :loading="sendingEmail"
+              >
+                Send Email
+              </v-btn>
 
-            <v-btn
-              color="success"
-              variant="flat"
-              prepend-icon="mdi-whatsapp"
-              class="text-capitalize rounded-lg px-4"
-              @click="sendWhatsApp"
-            >
-              Send WhatsApp
-            </v-btn>
+              <v-btn
+                color="success"
+                variant="flat"
+                prepend-icon="mdi-whatsapp"
+                class="text-capitalize rounded-lg px-4"
+                @click="sendWhatsApp"
+              >
+                Send WhatsApp
+              </v-btn>
+            </template>
 
             <v-btn
               color="indigo"
@@ -91,6 +105,33 @@
         <v-stepper v-else v-model="step" :items="['Select Course', 'Pricing', 'Payment', 'Confirm']" hide-actions>
         <template v-slot:item.1>
           <div class="pa-6">
+            <h3 class="text-h6 font-weight-bold mb-3">Student Mode</h3>
+            <v-btn-toggle
+              v-model="studyMode"
+              mandatory
+              color="primary"
+              variant="outlined"
+              class="w-100 d-flex mb-3"
+              style="height: 52px;"
+            >
+              <v-btn value="online" class="flex-grow-1 text-none font-weight-bold" prepend-icon="mdi-laptop">
+                Online (E-Learning)
+              </v-btn>
+              <v-btn value="offline" class="flex-grow-1 text-none font-weight-bold" prepend-icon="mdi-account-school-outline">
+                Offline Student
+              </v-btn>
+            </v-btn-toggle>
+            <v-alert
+              :type="studyMode === 'offline' ? 'warning' : 'info'"
+              variant="tonal"
+              density="compact"
+              class="mb-5 text-caption"
+            >
+              {{ studyMode === 'offline'
+                ? 'Offline students do not receive a user login account or credentials email. Staff will manage their payments and international certificates.'
+                : 'Online students receive portal login credentials and access to e-learning courses.' }}
+            </v-alert>
+
             <h3 class="text-h6 font-weight-bold mb-4">Select Course</h3>
             <v-autocomplete
               v-model="selectedCourseIds"
@@ -291,7 +332,9 @@
             </v-card>
             
             <v-alert type="warning" variant="tonal" class="mt-6" density="compact">
-              Submitting will create a user account for the student and send them their login credentials via email.
+              {{ studyMode === 'offline'
+                ? 'Submitting will create an offline student record without a portal login account or credentials email.'
+                : 'Submitting will create a user account for the student and send them their login credentials via email.' }}
             </v-alert>
 
             <v-alert v-if="paymentMode === 'online'" type="info" variant="tonal" class="mt-4" density="compact">
@@ -357,6 +400,7 @@ const errorMsg = ref('');
 
 const selectedCourseIds = ref([]);
 const selectedCourses = ref([]);
+const studyMode = ref('online');
 const customPrice = ref(0);
 const defaultBundlePrice = ref(0);
 const discountAmount = ref(0);
@@ -460,6 +504,7 @@ const isNextDisabled = computed(() => {
 const close = () => {
   emit('update:modelValue', false);
   step.value = 1;
+  studyMode.value = 'online';
   errorMsg.value = '';
   isConverted.value = false;
   convertedCredentials.value = null;
@@ -470,6 +515,7 @@ const submit = async () => {
   errorMsg.value = '';
   try {
     const payload = {
+      studyMode: studyMode.value,
       courseIds: selectedCourseIds.value,
       pricing: {
         amount: finalPrice.value

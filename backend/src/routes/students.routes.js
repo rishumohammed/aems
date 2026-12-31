@@ -12,7 +12,7 @@ const router = express.Router();
 // Get students list with filters
 router.get('/', async (req, res) => {
   try {
-    const { search, courseId, status, paymentStatus, startDate, endDate, all, page = 1, limit = 25 } = req.query;
+    const { search, courseId, status, paymentStatus, studyMode, startDate, endDate, all, page = 1, limit = 25 } = req.query;
     const offset = (page - 1) * limit;
 
     const conditions = [`u.role = 'student'`, `u.deleted_at IS NULL`];
@@ -27,6 +27,11 @@ router.get('/', async (req, res) => {
     if (status) {
       conditions.push(`u.status = ?`);
       params.push(status);
+    }
+
+    if (studyMode === 'online' || studyMode === 'offline') {
+      conditions.push(`COALESCE(sp.study_mode, 'online') = ?`);
+      params.push(studyMode);
     }
 
     if (startDate) {
@@ -53,7 +58,10 @@ router.get('/', async (req, res) => {
     countParams.push(...params);
 
     let query = `
-      SELECT u.id, u.name, u.email, u.phone, u.status, u.created_at, sp.student_id,
+      SELECT u.id, u.name, u.email, u.phone, u.status, u.has_portal_access, u.created_at, sp.student_id,
+             COALESCE(sp.study_mode, 'online') as study_mode,
+             sp.college_name,
+             sp.last_company,
              (SELECT GROUP_CONCAT(c.title) FROM enrollments e JOIN courses c ON e.course_id = c.id WHERE e.student_id = u.id) as enrolled_courses,
              (SELECT AVG(completion_percentage) FROM enrollments WHERE student_id = u.id) as avg_progress,
              COALESCE((SELECT SUM(amount) FROM invoices WHERE student_id = u.id), 0) as total_amount,
@@ -95,7 +103,7 @@ router.get('/:id/profile', async (req, res) => {
   try {
     const { id } = req.params;
     const [rows] = await pool.query(`
-      SELECT u.*, up.*, sp.*, creator.name as converted_by_name
+      SELECT u.*, up.*, sp.*, COALESCE(sp.study_mode, 'online') as study_mode, creator.name as converted_by_name
       FROM users u
       LEFT JOIN user_profiles up ON u.id = up.user_id
       LEFT JOIN student_profiles sp ON u.id = sp.user_id
@@ -189,7 +197,7 @@ router.post('/:id/reset-password', authorizeRoles('super_admin', 'crm_agent'), a
   try {
     const { id } = req.params;
     const [users] = await pool.query(
-      'SELECT id, name, email FROM users WHERE id = ? AND role = "student" AND deleted_at IS NULL',
+      'SELECT id, name, email, has_portal_access FROM users WHERE id = ? AND role = "student" AND deleted_at IS NULL',
       [id]
     );
     if (users.length === 0) {
@@ -197,6 +205,9 @@ router.post('/:id/reset-password', authorizeRoles('super_admin', 'crm_agent'), a
     }
 
     const user = users[0];
+    if (user.has_portal_access === 0) {
+      return res.status(400).json({ message: 'Offline students do not have a portal account. Enable online portal access first.' });
+    }
     const tempPassword = enrollmentService.generateTempPassword();
     const hashedPassword = await bcrypt.hash(tempPassword, 10);
 
@@ -221,6 +232,57 @@ router.post('/:id/reset-password', authorizeRoles('super_admin', 'crm_agent'), a
     res.json({ message: 'Password reset successful', temp_password: tempPassword });
   } catch (error) {
     console.error('Error resetting student password:', error);
+    res.status(500).json({ message: error.message || 'Internal server error' });
+  }
+});
+
+// Enable online portal access for an offline student (super_admin & crm_agent)
+router.post('/:id/enable-portal', authorizeRoles('super_admin', 'crm_agent'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const [users] = await pool.query(
+      'SELECT id, name, email, has_portal_access FROM users WHERE id = ? AND role = "student" AND deleted_at IS NULL',
+      [id]
+    );
+    if (users.length === 0) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+
+    const user = users[0];
+    const tempPassword = enrollmentService.generateTempPassword();
+    const hashedPassword = await bcrypt.hash(tempPassword, 10);
+
+    await pool.query(
+      `UPDATE users
+       SET password_hash = ?, temp_password = ?, force_password_change = 1, has_portal_access = 1,
+           status = IF(status != 'suspended', 'active', status)
+       WHERE id = ? AND role = 'student'`,
+      [hashedPassword, tempPassword, id]
+    );
+
+    await pool.query(
+      `UPDATE student_profiles SET study_mode = 'online' WHERE user_id = ?`,
+      [id]
+    );
+
+    try {
+      await emailService.sendWelcomeEmail(
+        { name: user.name, email: user.email },
+        { password: tempPassword },
+        'Portal Access Enabled'
+      );
+    } catch (err) {
+      console.error('Failed to send portal activation email:', err);
+    }
+
+    res.json({
+      message: 'Online portal access enabled successfully',
+      temp_password: tempPassword,
+      has_portal_access: 1,
+      study_mode: 'online'
+    });
+  } catch (error) {
+    console.error('Error enabling portal access:', error);
     res.status(500).json({ message: error.message || 'Internal server error' });
   }
 });
@@ -305,7 +367,7 @@ router.post('/:id/reset-password', authorizeRoles('super_admin', 'crm_agent'), a
   try {
     const { id } = req.params;
     const [users] = await pool.query(
-      'SELECT id, name, email FROM users WHERE id = ? AND role = "student" AND deleted_at IS NULL',
+      'SELECT id, name, email, has_portal_access FROM users WHERE id = ? AND role = "student" AND deleted_at IS NULL',
       [id]
     );
     if (users.length === 0) {
@@ -313,6 +375,9 @@ router.post('/:id/reset-password', authorizeRoles('super_admin', 'crm_agent'), a
     }
 
     const user = users[0];
+    if (user.has_portal_access === 0) {
+      return res.status(400).json({ message: 'Offline students do not have a portal account. Enable online portal access first.' });
+    }
     const tempPassword = enrollmentService.generateTempPassword();
     const hashedPassword = await bcrypt.hash(tempPassword, 10);
 
@@ -337,6 +402,57 @@ router.post('/:id/reset-password', authorizeRoles('super_admin', 'crm_agent'), a
     res.json({ message: 'Password reset successful', temp_password: tempPassword });
   } catch (error) {
     console.error('Error resetting student password:', error);
+    res.status(500).json({ message: error.message || 'Internal server error' });
+  }
+});
+
+// Enable online portal access for an offline student (super_admin & crm_agent)
+router.post('/:id/enable-portal', authorizeRoles('super_admin', 'crm_agent'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const [users] = await pool.query(
+      'SELECT id, name, email, has_portal_access FROM users WHERE id = ? AND role = "student" AND deleted_at IS NULL',
+      [id]
+    );
+    if (users.length === 0) {
+      return res.status(404).json({ message: 'Student not found' });
+    }
+
+    const user = users[0];
+    const tempPassword = enrollmentService.generateTempPassword();
+    const hashedPassword = await bcrypt.hash(tempPassword, 10);
+
+    await pool.query(
+      `UPDATE users
+       SET password_hash = ?, temp_password = ?, force_password_change = 1, has_portal_access = 1,
+           status = IF(status != 'suspended', 'active', status)
+       WHERE id = ? AND role = 'student'`,
+      [hashedPassword, tempPassword, id]
+    );
+
+    await pool.query(
+      `UPDATE student_profiles SET study_mode = 'online' WHERE user_id = ?`,
+      [id]
+    );
+
+    try {
+      await emailService.sendWelcomeEmail(
+        { name: user.name, email: user.email },
+        { password: tempPassword },
+        'Portal Access Enabled'
+      );
+    } catch (err) {
+      console.error('Failed to send portal activation email:', err);
+    }
+
+    res.json({
+      message: 'Online portal access enabled successfully',
+      temp_password: tempPassword,
+      has_portal_access: 1,
+      study_mode: 'online'
+    });
+  } catch (error) {
+    console.error('Error enabling portal access:', error);
     res.status(500).json({ message: error.message || 'Internal server error' });
   }
 });

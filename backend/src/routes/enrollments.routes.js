@@ -161,7 +161,7 @@ router.get('/check/:courseId', authenticateJWT, async (req, res) => {
 // 3. Manual Enrollment (Admin/CRM Agent)
 router.post('/manual', authenticateJWT, authorizeRoles('super_admin', 'crm_agent'), async (req, res) => {
   try {
-    const { student_id, course_id, course_ids, price, payment_mode, amount_paid, reference, notes } = req.body;
+    const { student_id, course_id, course_ids, price, payment_mode, amount_paid, reference, notes, study_mode } = req.body;
 
     const idsToEnroll = course_ids || (course_id ? [course_id] : []);
     if (idsToEnroll.length === 0) return res.status(400).json({ message: 'No courses selected' });
@@ -207,7 +207,8 @@ router.post('/manual', authenticateJWT, authorizeRoles('super_admin', 'crm_agent
           offlineType: payment_mode,
           reference,
           notes
-        }
+        },
+        studyMode: study_mode === 'offline' ? 'offline' : 'online'
       });
       results.push(result);
     }

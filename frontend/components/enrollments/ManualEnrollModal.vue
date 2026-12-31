@@ -41,6 +41,26 @@
             </template>
           </v-autocomplete>
 
+          <!-- Student Mode -->
+          <div class="mb-4">
+            <div class="text-caption text-grey-darken-1 font-weight-bold mb-2">Student Mode</div>
+            <v-btn-toggle
+              v-model="studyMode"
+              mandatory
+              color="primary"
+              variant="outlined"
+              class="w-100 d-flex"
+              style="height: 46px;"
+            >
+              <v-btn value="online" class="flex-grow-1 text-none font-weight-bold" prepend-icon="mdi-laptop">
+                Online (E-Learning)
+              </v-btn>
+              <v-btn value="offline" class="flex-grow-1 text-none font-weight-bold" prepend-icon="mdi-account-school-outline">
+                Offline Student
+              </v-btn>
+            </v-btn-toggle>
+          </div>
+
           <!-- Course Select -->
           <v-autocomplete
             v-model="selectedCourseIds"
@@ -211,6 +231,7 @@ const availableCourses = computed(() => {
 
 const price = ref(0);
 const discountAmount = ref(0);
+const studyMode = ref('online');
 const paymentMode = ref('cash');
 const offlineStatus = ref('full');
 const amountPaid = ref(0);
@@ -288,6 +309,7 @@ const resetForm = () => {
   selectedCourses.value = [];
   price.value = 0;
   discountAmount.value = 0;
+  studyMode.value = 'online';
   paymentMode.value = 'cash';
   offlineStatus.value = 'full';
   amountPaid.value = 0;
@@ -311,7 +333,8 @@ const submit = async () => {
       payment_mode: paymentMode.value,
       amount_paid: parseFloat(amountPaid.value) || 0,
       reference: reference.value,
-      notes: notes.value
+      notes: notes.value,
+      study_mode: studyMode.value
     };
 
     const result = await api.post('/enrollments/manual', payload);

@@ -71,10 +71,25 @@
           ></v-select>
         </v-col>
         <v-col cols="12" sm="6" md="2">
+          <v-select
+            v-model="filters.studyMode"
+            :items="[
+              { title: 'Online', value: 'online' },
+              { title: 'Offline', value: 'offline' }
+            ]"
+            label="Mode"
+            variant="outlined"
+            hide-details
+            density="comfortable"
+            clearable
+            @update:model-value="onFilterChange"
+          ></v-select>
+        </v-col>
+        <v-col cols="12" sm="6" md="1">
           <v-text-field
             v-model="filters.startDate"
             type="date"
-            label="From Date"
+            label="From"
             variant="outlined"
             hide-details
             density="comfortable"
@@ -82,11 +97,11 @@
             @update:model-value="onFilterChange"
           ></v-text-field>
         </v-col>
-        <v-col cols="12" sm="6" md="2">
+        <v-col cols="12" sm="6" md="1">
           <v-text-field
             v-model="filters.endDate"
             type="date"
-            label="To Date"
+            label="To"
             variant="outlined"
             hide-details
             density="comfortable"
@@ -116,7 +131,17 @@
               {{ getInitials(item.name) }}
             </v-avatar>
             <div style="min-width: 0;">
-              <div class="text-subtitle-2 font-weight-bold text-break">{{ item.name }}</div>
+              <div class="d-flex align-center flex-wrap gap-1">
+                <span class="text-subtitle-2 font-weight-bold text-break">{{ item.name }}</span>
+                <v-chip
+                  :color="item.study_mode === 'offline' ? 'deep-orange' : 'primary'"
+                  size="x-small"
+                  variant="tonal"
+                  class="text-uppercase font-weight-bold"
+                >
+                  {{ item.study_mode === 'offline' ? 'Offline' : 'Online' }}
+                </v-chip>
+              </div>
               <div class="text-caption text-grey mb-1 text-break">{{ item.email }}</div>
               
               <div class="mt-1 d-flex flex-wrap align-center gap-2" v-if="item.total_amount > 0">
@@ -135,6 +160,13 @@
               </div>
             </div>
           </div>
+        </template>
+
+        <template v-slot:item.institution="{ item }">
+          <span v-if="item.college_name || item.last_company" class="text-body-2 text-grey-darken-2 text-break">
+            {{ item.college_name || item.last_company }}
+          </span>
+          <span v-else class="text-caption text-grey">&mdash;</span>
         </template>
 
         <template v-slot:item.courses="{ item }">
@@ -266,6 +298,7 @@ const filters = ref({
   search: '',
   status: null,
   paymentStatus: null,
+  studyMode: null,
   courseId: null,
   startDate: '',
   endDate: ''
@@ -294,6 +327,7 @@ const submitAddStudent = async () => {
 const headers = computed(() => {
   const cols = [
     { title: 'Student', key: 'name', align: 'start' },
+    { title: 'College / Company', key: 'institution', align: 'start', sortable: false },
     { title: 'Courses', key: 'courses', align: 'start', sortable: false }
   ];
   if (authStore.userRole !== 'finance_staff') {
@@ -379,6 +413,8 @@ const exportCSV = async () => {
       'Name',
       'Email',
       'Phone',
+      'College / Company',
+      'Study Mode',
       'Courses',
       'Avg Progress (%)',
       'Status',
@@ -401,6 +437,8 @@ const exportCSV = async () => {
           s.name || '',
           s.email || '',
           s.phone || '',
+          s.college_name || s.last_company || '',
+          s.study_mode === 'offline' ? 'Offline' : 'Online',
           coursesStr,
           Math.round(s.avg_progress || 0),
           s.status || '',

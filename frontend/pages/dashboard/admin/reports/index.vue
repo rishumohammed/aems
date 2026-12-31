@@ -306,6 +306,28 @@
             <div class="font-weight-bold text-body-2">{{ item.course_title }}</div>
           </template>
 
+          <template v-slot:item.payment_details="{ item }">
+            <div v-if="item.payment_status" class="py-1" style="min-width: 150px;">
+              <div class="mb-1">
+                <v-chip
+                  :color="item.payment_status === 'paid' ? 'success' : (item.payment_status === 'partial' ? 'warning' : 'error')"
+                  size="x-small"
+                  class="font-weight-bold text-uppercase"
+                  variant="flat"
+                >
+                  {{ item.payment_status }}
+                </v-chip>
+              </div>
+              <div class="text-caption text-grey-darken-2">
+                Paid: <strong>₹{{ Number(item.amount_paid || 0).toLocaleString() }}</strong> / ₹{{ Number(item.invoice_amount || 0).toLocaleString() }}
+              </div>
+              <div v-if="Number(item.balance_due || 0) > 0" class="text-caption text-error font-weight-medium">
+                Due: ₹{{ Number(item.balance_due || 0).toLocaleString() }}
+              </div>
+            </div>
+            <span v-else class="text-caption text-grey">—</span>
+          </template>
+
           <template v-slot:item.enrolled_at="{ item }">
             <div class="text-caption font-weight-medium">{{ formatDate(item.enrolled_at) }}</div>
           </template>
@@ -1062,6 +1084,7 @@ const jobsData = ref<any>(null);
 const studentHeaders = [
   { title: 'Student', key: 'student_name' },
   { title: 'Course', key: 'course_title' },
+  { title: 'Payment', key: 'payment_details', sortable: false },
   { title: 'Enrolled Date', key: 'enrolled_at' },
   { title: 'Progress', key: 'completion_percentage' },
   { title: 'Status', key: 'progress_status' },
@@ -1336,6 +1359,10 @@ const exportCurrentReport = () => {
         'Email': s.student_email,
         'Phone': s.student_phone || '',
         'Course': s.course_title,
+        'Payment Status': s.payment_status || 'N/A',
+        'Total Fee': Number(s.invoice_amount || 0),
+        'Amount Paid': Number(s.amount_paid || 0),
+        'Balance Due': Number(s.balance_due || 0),
         'Enrolled Date': formatDate(s.enrolled_at),
         'Completion Date': formatDate(s.completed_at),
         'Progress %': `${s.completion_percentage}%`,

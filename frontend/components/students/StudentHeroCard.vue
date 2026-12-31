@@ -14,6 +14,14 @@
             <v-chip size="small" :color="statusColor" variant="flat" class="text-uppercase font-weight-medium ml-1">
               {{ student.status }}
             </v-chip>
+            <v-chip
+              size="small"
+              :color="student.study_mode === 'offline' ? 'deep-orange' : 'primary'"
+              variant="tonal"
+              class="text-uppercase font-weight-bold"
+            >
+              {{ student.study_mode === 'offline' ? 'Offline Student' : 'Online Student' }}
+            </v-chip>
           </div>
           
           <div class="d-flex align-center justify-center justify-md-start flex-wrap gap-x-4 gap-y-2 text-secondary">

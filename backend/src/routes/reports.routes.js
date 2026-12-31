@@ -177,10 +177,20 @@ router.get('/students-courses', authenticateJWT, isAuthorized, async (req, res) 
           FROM certificates cert 
           WHERE cert.course_id = e.course_id AND cert.student_id = e.student_id 
           ORDER BY cert.issued_at DESC LIMIT 1
-        ) as cert_number
+        ) as cert_number,
+        COALESCE(inv.amount, 0) as invoice_amount,
+        COALESCE(inv.amount_paid, 0) as amount_paid,
+        COALESCE(inv.balance_due, 0) as balance_due,
+        inv.payment_status as payment_status,
+        inv.payment_mode as payment_mode
       FROM enrollments e
       JOIN users u ON e.student_id = u.id
       JOIN courses c ON e.course_id = c.id
+      LEFT JOIN invoices inv ON inv.id = (
+        SELECT id FROM invoices
+        WHERE student_id = e.student_id AND course_id = e.course_id AND payment_status != 'voided'
+        ORDER BY created_at DESC LIMIT 1
+      )
       WHERE 1=1
     `;
     const listParams = [];

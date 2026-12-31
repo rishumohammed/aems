@@ -118,7 +118,10 @@
               <v-list-item class="px-0">
                 <div class="d-flex flex-column align-start">
                   <span class="text-caption text-grey-darken-1 font-weight-medium text-uppercase mb-2">Credentials Status</span>
-                  <v-chip :color="student.force_password_change ? 'warning' : 'success'" size="small" variant="flat" class="text-uppercase font-weight-bold elevation-1">
+                  <v-chip v-if="student.has_portal_access === 0 || student.study_mode === 'offline'" color="deep-orange" size="small" variant="tonal" class="text-uppercase font-weight-bold">
+                    Offline (No Portal Account)
+                  </v-chip>
+                  <v-chip v-else :color="student.force_password_change ? 'warning' : 'success'" size="small" variant="flat" class="text-uppercase font-weight-bold elevation-1">
                     {{ student.force_password_change ? 'Temp (Force Reset)' : 'Active' }}
                   </v-chip>
                 </div>
@@ -143,31 +146,50 @@
           <v-card-text class="pt-2">
             <div class="mb-5">
               <div class="text-caption text-grey text-uppercase font-weight-bold tracking-wider mb-1">Username / Email</div>
-              <div class="text-body-1 font-weight-medium text-high-emphasis">{{ student.email }}</div>
+              <div class="text-body-1 font-weight-medium text-high-emphasis" style="word-break: break-word;">{{ student.email || 'N/A' }}</div>
             </div>
-            
-            <div class="mb-5">
-              <div class="text-caption text-grey text-uppercase font-weight-bold tracking-wider mb-1">Temporary Password</div>
-              <div class="d-flex align-center gap-2 mt-1">
-                <div class="text-h6 tracking-widest font-family-monospace text-high-emphasis" v-if="student.force_password_change">********</div>
-                <div class="text-body-2 text-grey-darken-1 font-italic" v-else>Password changed by user</div>
-                <v-chip :color="student.force_password_change ? 'warning' : 'success'" size="small" variant="flat" class="text-uppercase font-weight-bold ml-auto elevation-1">
-                  {{ student.force_password_change ? 'Temporary' : 'Active' }}
-                </v-chip>
+
+            <template v-if="student.has_portal_access === 0 || student.study_mode === 'offline'">
+              <v-alert type="info" variant="tonal" density="compact" class="mb-4 text-caption">
+                This is an <strong>Offline Student</strong> without a portal login account. Payments and international certificates can still be managed normally.
+              </v-alert>
+              <v-btn
+                color="primary"
+                variant="flat"
+                block
+                class="text-none font-weight-bold elevation-1"
+                prepend-icon="mdi-account-key-outline"
+                @click="enablePortalAccess"
+                :loading="enablingPortal"
+              >
+                Enable Online Portal Access
+              </v-btn>
+            </template>
+
+            <template v-else>
+              <div class="mb-5">
+                <div class="text-caption text-grey text-uppercase font-weight-bold tracking-wider mb-1">Temporary Password</div>
+                <div class="d-flex align-center gap-2 mt-1">
+                  <div class="text-h6 tracking-widest font-family-monospace text-high-emphasis" v-if="student.force_password_change">********</div>
+                  <div class="text-body-2 text-grey-darken-1 font-italic" v-else>Password changed by user</div>
+                  <v-chip :color="student.force_password_change ? 'warning' : 'success'" size="small" variant="flat" class="text-uppercase font-weight-bold ml-auto elevation-1">
+                    {{ student.force_password_change ? 'Temporary' : 'Active' }}
+                  </v-chip>
+                </div>
               </div>
-            </div>
-            
-            <v-btn 
-              color="primary" 
-              variant="flat" 
-              block 
-              class="text-none mt-4 font-weight-bold elevation-1" 
-              prepend-icon="mdi-lock-reset"
-              @click="resetPassword"
-              :loading="resettingPassword"
-            >
-              Reset Password
-            </v-btn>
+              
+              <v-btn 
+                color="primary" 
+                variant="flat" 
+                block 
+                class="text-none mt-4 font-weight-bold elevation-1" 
+                prepend-icon="mdi-lock-reset"
+                @click="resetPassword"
+                :loading="resettingPassword"
+              >
+                Reset Password
+              </v-btn>
+            </template>
           </v-card-text>
         </v-card>
       </v-col>
@@ -297,8 +319,31 @@ const props = defineProps({
 
 const api = useApi();
 const resettingPassword = ref(false);
+const enablingPortal = ref(false);
 const showResetModal = ref(false);
 const resetCredentials = ref({ password: '', email: '' });
+
+const enablePortalAccess = async () => {
+  if (!confirm('Enable online portal access for this offline student? A temporary password will be generated and emailed to them.')) return;
+
+  enablingPortal.value = true;
+  try {
+    const { data } = await api.post(`/admin/students/${props.student.user_id || props.student.id}/enable-portal`);
+    resetCredentials.value = {
+      password: data.temp_password,
+      email: props.student.email
+    };
+    props.student.has_portal_access = 1;
+    props.student.study_mode = 'online';
+    props.student.force_password_change = true;
+    showResetModal.value = true;
+  } catch (err) {
+    console.error('Failed to enable portal access:', err);
+    alert(err.response?.data?.message || 'Failed to enable portal access. Please try again.');
+  } finally {
+    enablingPortal.value = false;
+  }
+};
 
 const resetPassword = async () => {
   if (!confirm('Are you sure you want to generate a new temporary password for this student?')) return;

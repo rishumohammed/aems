@@ -207,6 +207,9 @@ httpServer.listen(PORT, () => {
     invoiceService.generateMissingInvoicePDFs().catch(e => {
       console.error('[Startup] Missing invoice PDF generation failed:', e.message);
     });
+    import('./services/enrollment.service.js')
+      .then(m => m.default.ensureOfflineStudentSchema())
+      .catch(e => console.error('[Startup] Offline student schema check failed:', e.message));
   }, 5000);
 });
 
