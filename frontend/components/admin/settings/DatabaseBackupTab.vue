@@ -196,16 +196,30 @@ const downloadBackup = async (filename: string) => {
     const response = await api.get(`/admin/backups/${encodeURIComponent(filename)}/download`, {
       responseType: 'blob',
     });
-    const url = window.URL.createObjectURL(new Blob([response.data]));
+    const blob = new Blob([response.data], { type: 'application/sql' });
+    const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
+    link.style.display = 'none';
     link.href = url;
     link.setAttribute('download', filename);
     document.body.appendChild(link);
     link.click();
-    link.remove();
-    window.URL.revokeObjectURL(url);
+    setTimeout(() => {
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    }, 5000);
   } catch (err: any) {
-    notify(err?.response?.data?.message || 'Failed to download backup', 'error');
+    let message = err?.response?.data?.message || 'Failed to download backup';
+    if (err?.response?.data instanceof Blob) {
+      try {
+        const text = await err.response.data.text();
+        const parsed = JSON.parse(text);
+        if (parsed?.message) message = parsed.message;
+      } catch {
+        // keep fallback message
+      }
+    }
+    notify(message, 'error');
   } finally {
     downloadingFile.value = null;
   }

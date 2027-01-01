@@ -73,7 +73,20 @@ router.get('/:filename/download', (req, res) => {
     if (!fs.existsSync(filePath)) {
       return res.status(404).json({ message: 'Backup file not found.' });
     }
-    res.download(filePath, req.params.filename);
+    const stat = fs.statSync(filePath);
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Disposition', `attachment; filename="${req.params.filename}"`);
+    res.setHeader('Content-Length', stat.size);
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', (err) => {
+      console.error('Backup download stream error:', err);
+      if (!res.headersSent) {
+        res.status(500).json({ message: 'Failed to stream backup file.' });
+      }
+    });
+    stream.pipe(res);
   } catch (error) {
     res.status(400).json({ message: error.message || 'Invalid backup file.' });
   }
