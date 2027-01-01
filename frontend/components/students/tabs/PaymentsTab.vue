@@ -12,6 +12,19 @@
       </v-col>
     </v-row>
 
+    <!-- Action Header -->
+    <div v-if="studentId" class="d-flex justify-end mb-4">
+      <v-btn
+        color="primary"
+        prepend-icon="mdi-plus"
+        rounded="lg"
+        class="text-none font-weight-bold"
+        @click="openCreateInvoiceModal"
+      >
+        Add Invoice / Payment
+      </v-btn>
+    </div>
+
     <!-- Invoices Table -->
     <v-data-table
       :headers="headers"
@@ -221,6 +234,76 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <!-- Create Invoice / Payment Modal -->
+    <v-dialog v-model="createInvoiceModal" max-width="480px">
+      <v-card class="rounded-xl overflow-hidden">
+        <v-toolbar color="primary" flat>
+          <v-toolbar-title class="text-h6 font-weight-bold text-white">Add Invoice / Payment</v-toolbar-title>
+          <v-spacer></v-spacer>
+          <v-btn icon="mdi-close" color="white" variant="text" @click="createInvoiceModal = false"></v-btn>
+        </v-toolbar>
+        <v-card-text class="pa-6">
+          <v-select
+            v-model="createInvoiceForm.course_id"
+            :items="courseOptions"
+            item-title="title"
+            item-value="id"
+            label="Enrolled Course *"
+            variant="outlined"
+            class="mb-3"
+          ></v-select>
+          <v-text-field
+            v-model="createInvoiceForm.total_fee"
+            label="Total Course Fee (can be 0 initially)"
+            type="number"
+            min="0"
+            variant="outlined"
+            prefix="INR"
+            class="mb-3"
+          ></v-text-field>
+          <v-text-field
+            v-model="createInvoiceForm.amount_paid"
+            label="Amount Received Now (optional)"
+            type="number"
+            min="0"
+            variant="outlined"
+            prefix="INR"
+            class="mb-3"
+          ></v-text-field>
+          <template v-if="Number(createInvoiceForm.amount_paid) > 0">
+            <v-select
+              v-model="createInvoiceForm.payment_mode"
+              :items="['bank_transfer', 'cash', 'card', 'cheque']"
+              label="Payment Mode"
+              variant="outlined"
+              class="mb-3"
+            ></v-select>
+            <v-text-field
+              v-model="createInvoiceForm.reference"
+              label="Reference Number"
+              variant="outlined"
+              placeholder="Transaction ID / Cheque No"
+              class="mb-3"
+            ></v-text-field>
+            <v-text-field
+              v-model="createInvoiceForm.payment_date"
+              label="Payment Date"
+              type="date"
+              variant="outlined"
+              persistent-placeholder
+            ></v-text-field>
+          </template>
+        </v-card-text>
+        <v-card-actions class="pa-6 pt-0">
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="createInvoiceModal = false">Cancel</v-btn>
+          <v-btn color="primary" variant="flat" :loading="creatingInvoice" @click="submitCreateInvoice">
+            Save Invoice
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
@@ -232,7 +315,9 @@ const { smAndDown } = useDisplay();
 
 const props = defineProps({
   invoices: { type: Array, required: true },
-  loading: { type: Boolean, default: false }
+  loading: { type: Boolean, default: false },
+  studentId: { type: String, default: '' },
+  courses: { type: Array, default: () => [] }
 });
 
 const emit = defineEmits(['refresh']);
@@ -250,6 +335,61 @@ const priceForm = ref({ price: 0 });
 const historyModal = ref(false);
 const loadingHistory = ref(false);
 const paymentHistory = ref([]);
+
+const createInvoiceModal = ref(false);
+const creatingInvoice = ref(false);
+const createInvoiceForm = ref({
+  course_id: '',
+  total_fee: 0,
+  amount_paid: 0,
+  payment_mode: 'bank_transfer',
+  reference: '',
+  payment_date: new Date().toISOString().split('T')[0]
+});
+
+const courseOptions = computed(() =>
+  (props.courses || []).map((c) => ({
+    id: c.course_id || c.id,
+    title: c.title || c.course_title || 'Course'
+  }))
+);
+
+const openCreateInvoiceModal = () => {
+  createInvoiceForm.value = {
+    course_id: courseOptions.value[0]?.id || '',
+    total_fee: 0,
+    amount_paid: 0,
+    payment_mode: 'bank_transfer',
+    reference: '',
+    payment_date: new Date().toISOString().split('T')[0]
+  };
+  createInvoiceModal.value = true;
+};
+
+const submitCreateInvoice = async () => {
+  if (!props.studentId || !createInvoiceForm.value.course_id) {
+    alert('Please select an enrolled course');
+    return;
+  }
+  creatingInvoice.value = true;
+  try {
+    await $api.post(`/admin/students/${props.studentId}/invoices`, {
+      course_id: createInvoiceForm.value.course_id,
+      total_fee: parseFloat(createInvoiceForm.value.total_fee) || 0,
+      amount_paid: parseFloat(createInvoiceForm.value.amount_paid) || 0,
+      payment_mode: createInvoiceForm.value.payment_mode,
+      reference: createInvoiceForm.value.reference,
+      payment_date: createInvoiceForm.value.payment_date
+    });
+    createInvoiceModal.value = false;
+    emit('refresh');
+  } catch (error) {
+    console.error('Failed to create invoice:', error);
+    alert(error.response?.data?.message || 'Failed to create invoice');
+  } finally {
+    creatingInvoice.value = false;
+  }
+};
 
 const calculatedAdjustedBalance = computed(() => {
   const newP = parseFloat(priceForm.value.price) || 0;

@@ -94,7 +94,16 @@
                       <v-select v-model="student.education_level" :items="educationLevels" label="Education Level" variant="outlined" rounded="lg"></v-select>
                     </v-col>
                     <v-col cols="12" md="6">
-                      <v-text-field v-model="student.college_name" label="College / Institution Name" placeholder="e.g. University Name" variant="outlined" rounded="lg" prepend-inner-icon="mdi-school-outline"></v-text-field>
+                      <v-text-field
+                        v-model="student.college_name"
+                        label="College / Institution Name *"
+                        placeholder="e.g. University Name"
+                        variant="outlined"
+                        rounded="lg"
+                        prepend-inner-icon="mdi-school-outline"
+                        :rules="[v => !!(v && v.trim()) || 'College / Institution Name is required']"
+                        required
+                      ></v-text-field>
                     </v-col>
                     <v-col cols="12" md="6">
                       <v-select
@@ -295,6 +304,7 @@ const api = useApi();
 const { generateWALink } = useWhatsApp();
 const waLink = ref('');
 const roleTab = ref('student');
+const studentForm = ref(null);
 const loading = ref(false);
 const errorMessage = ref('');
 const successDialog = ref(false);
@@ -369,6 +379,14 @@ const predefinedSkills = [
 
 const handleStudentRegister = async () => {
   errorMessage.value = '';
+  if (studentForm.value) {
+    const { valid } = await studentForm.value.validate();
+    if (!valid) return;
+  }
+  if (!student.college_name || !student.college_name.trim()) {
+    errorMessage.value = 'College / Institution Name is required.';
+    return;
+  }
   loading.value = true;
   try {
     const { data } = await api.post('/public/leads', {

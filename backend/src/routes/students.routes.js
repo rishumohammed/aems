@@ -308,6 +308,70 @@ router.get('/:id/invoices', async (req, res) => {
   }
 });
 
+// Create an invoice / initial payment for a student's enrolled course
+router.post('/:id/invoices', async (req, res) => {
+  const connection = await pool.getConnection();
+  try {
+    const studentId = req.params.id;
+    const { course_id, total_fee = 0, amount_paid = 0, payment_mode = 'bank_transfer', reference = '', payment_date } = req.body;
+
+    if (!course_id) {
+      return res.status(400).json({ message: 'Course is required' });
+    }
+
+    const totalFee = parseFloat(total_fee);
+    const amountPaid = parseFloat(amount_paid) || 0;
+
+    if (isNaN(totalFee) || totalFee < 0) {
+      return res.status(400).json({ message: 'Valid total fee (>= 0) is required' });
+    }
+    if (isNaN(amountPaid) || amountPaid < 0) {
+      return res.status(400).json({ message: 'Valid amount paid (>= 0) is required' });
+    }
+
+    await connection.beginTransaction();
+
+    const invoiceId = uuidv4();
+    const invoiceNumber = await invoiceService.generateInvoiceNumber();
+    const balanceDue = Math.max(0, totalFee - amountPaid);
+    const paymentStatus = (totalFee > 0 && balanceDue <= 0)
+      ? 'paid'
+      : (amountPaid > 0 ? 'partial' : 'pending');
+
+    await connection.query(
+      `INSERT INTO invoices (id, invoice_number, student_id, course_id, amount, total_fee, amount_paid, balance_due, balance_amount, payment_mode, payment_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [invoiceId, invoiceNumber, studentId, course_id, totalFee, totalFee, amountPaid, balanceDue, balanceDue, 'offline', paymentStatus]
+    );
+
+    if (amountPaid > 0) {
+      await connection.query(
+        'INSERT INTO invoice_payments (id, invoice_id, amount, mode, reference, paid_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [uuidv4(), invoiceId, amountPaid, payment_mode || 'bank_transfer', reference || null, payment_date || new Date()]
+      );
+    }
+
+    await connection.commit();
+
+    invoiceService.generatePDF(invoiceId).catch(err => {
+      console.error(`Failed to auto-generate PDF for invoice ${invoiceId}:`, err.message);
+    });
+
+    res.status(201).json({
+      message: 'Invoice created successfully',
+      id: invoiceId,
+      invoice_number: invoiceNumber,
+      payment_status: paymentStatus
+    });
+  } catch (error) {
+    await connection.rollback();
+    console.error('Error creating student invoice:', error);
+    res.status(500).json({ message: error.message || 'Failed to create invoice' });
+  } finally {
+    connection.release();
+  }
+});
+
 // Get payment history (including reference numbers) for an invoice
 router.get('/invoices/:invoiceId/payments', async (req, res) => {
   try {
