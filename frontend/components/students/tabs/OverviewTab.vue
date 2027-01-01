@@ -118,8 +118,8 @@
               <v-list-item class="px-0">
                 <div class="d-flex flex-column align-start">
                   <span class="text-caption text-grey-darken-1 font-weight-medium text-uppercase mb-2">Credentials Status</span>
-                  <v-chip v-if="student.has_portal_access === 0 || student.study_mode === 'offline'" color="deep-orange" size="small" variant="tonal" class="text-uppercase font-weight-bold">
-                    Offline (No Portal Account)
+                  <v-chip v-if="student.has_portal_access === 0" color="deep-orange" size="small" variant="tonal" class="text-uppercase font-weight-bold">
+                    No Portal Account
                   </v-chip>
                   <v-chip v-else :color="student.force_password_change ? 'warning' : 'success'" size="small" variant="flat" class="text-uppercase font-weight-bold elevation-1">
                     {{ student.force_password_change ? 'Temp (Force Reset)' : 'Active' }}
@@ -149,9 +149,9 @@
               <div class="text-body-1 font-weight-medium text-high-emphasis" style="word-break: break-word;">{{ student.email || 'N/A' }}</div>
             </div>
 
-            <template v-if="student.has_portal_access === 0 || student.study_mode === 'offline'">
+            <template v-if="student.has_portal_access === 0">
               <v-alert type="info" variant="tonal" density="compact" class="mb-4 text-caption">
-                This is an <strong>Offline Student</strong> without a portal login account. Payments and international certificates can still be managed normally.
+                This student does not have a portal login account enabled yet. Click below to generate credentials.
               </v-alert>
               <v-btn
                 color="primary"

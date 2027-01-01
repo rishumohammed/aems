@@ -170,7 +170,7 @@ class EnrollmentService {
       let studentId = studentData?.id;
       let tempPassword = null;
       let readableStudentId = null;
-      let hasPortalAccess = normalizedMode === 'online';
+      let hasPortalAccess = true;
 
       // 1. Create or Identify User & Ensure Student ID on active enrollment
       if (!studentId) {
@@ -189,9 +189,9 @@ class EnrollmentService {
             [studentId]
           );
 
-          // On a user's first enrollment, ensure they receive credentials only for online mode
+          // On a user's first enrollment, ensure they receive credentials for both online and offline modes
           const isFirstEnrollment = priorEnrollments === 0;
-          const shouldProvisionCredentials = normalizedMode === 'online' && isFirstEnrollment && (
+          const shouldProvisionCredentials = isFirstEnrollment && (
             existingUser.role === 'visitor' ||
             existingUser.has_portal_access === 0 ||
             (!existingUser.last_login_at && !!existingUser.temp_password)
@@ -224,23 +224,14 @@ class EnrollmentService {
           readableStudentId = await this.ensureStudentId(connection, studentId, studentData, convertedBy, leadSource, normalizedMode);
         } else {
           studentId = uuidv4();
-          if (normalizedMode === 'online') {
-            tempPassword = this.generateTempPassword();
-            const hashedPassword = await bcrypt.hash(tempPassword, 10);
-            hasPortalAccess = true;
+          tempPassword = this.generateTempPassword();
+          const hashedPassword = await bcrypt.hash(tempPassword, 10);
+          hasPortalAccess = true;
 
-            await connection.query(
-              'INSERT INTO users (id, role, name, email, password_hash, temp_password, phone, status, has_portal_access, force_password_change) VALUES (?, "student", ?, ?, ?, ?, ?, "active", 1, 1)',
-              [studentId, studentData.name || null, studentData.email || null, hashedPassword, tempPassword, studentData.phone || null]
-            );
-          } else {
-            // Offline student: no portal login account by default
-            hasPortalAccess = false;
-            await connection.query(
-              'INSERT INTO users (id, role, name, email, password_hash, temp_password, phone, status, has_portal_access, force_password_change) VALUES (?, "student", ?, ?, NULL, NULL, ?, "active", 0, 0)',
-              [studentId, studentData.name || null, studentData.email || null, studentData.phone || null]
-            );
-          }
+          await connection.query(
+            'INSERT INTO users (id, role, name, email, password_hash, temp_password, phone, status, has_portal_access, force_password_change) VALUES (?, "student", ?, ?, ?, ?, ?, "active", 1, 1)',
+            [studentId, studentData.name || null, studentData.email || null, hashedPassword, tempPassword, studentData.phone || null]
+          );
 
           readableStudentId = await this.generateNextStudentId(connection);
 

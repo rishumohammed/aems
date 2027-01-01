@@ -21,12 +21,10 @@
           <div class="text-center mb-6">
             <v-icon size="64" color="success" class="mb-2">mdi-check-circle-outline</v-icon>
             <h2 class="text-h5 font-weight-bold text-success">
-              {{ convertedCredentials.studyMode === 'offline' ? 'Offline Student Created Successfully' : 'Student Created Successfully' }}
+              Student Created Successfully
             </h2>
             <p class="text-subtitle-2 text-grey">
-              {{ convertedCredentials.studyMode === 'offline'
-                ? 'Lead has been converted to an offline student without portal login credentials.'
-                : 'Lead has been converted to student and credentials generated.' }}
+              Lead has been converted to student and credentials generated.
             </p>
           </div>
 
@@ -39,7 +37,7 @@
               <v-col cols="12" class="d-flex align-center py-2 border-b">
                 <span class="text-subtitle-2 font-weight-bold text-grey-darken-1 mr-4" style="width: 150px;">Student Mode:</span>
                 <v-chip :color="convertedCredentials.studyMode === 'offline' ? 'deep-orange' : 'primary'" size="small" variant="tonal" class="text-uppercase font-weight-bold">
-                  {{ convertedCredentials.studyMode === 'offline' ? 'Offline (No Portal Account)' : 'Online (E-Learning)' }}
+                  {{ convertedCredentials.studyMode === 'offline' ? 'Offline Student' : 'Online (E-Learning)' }}
                 </v-chip>
               </v-col>
               <v-col cols="12" class="d-flex align-center py-2" :class="{ 'border-b': !!convertedCredentials.tempPassword }">
@@ -122,14 +120,12 @@
               </v-btn>
             </v-btn-toggle>
             <v-alert
-              :type="studyMode === 'offline' ? 'warning' : 'info'"
+              type="info"
               variant="tonal"
               density="compact"
               class="mb-5 text-caption"
             >
-              {{ studyMode === 'offline'
-                ? 'Offline students do not receive a user login account or credentials email. Staff will manage their payments and international certificates.'
-                : 'Online students receive portal login credentials and access to e-learning courses.' }}
+              Both Online and Offline students receive portal login credentials and access to classes and exams. This selection is used for categorization.
             </v-alert>
 
             <h3 class="text-h6 font-weight-bold mb-4">Select Course</h3>
@@ -332,9 +328,7 @@
             </v-card>
             
             <v-alert type="warning" variant="tonal" class="mt-6" density="compact">
-              {{ studyMode === 'offline'
-                ? 'Submitting will create an offline student record without a portal login account or credentials email.'
-                : 'Submitting will create a user account for the student and send them their login credentials via email.' }}
+              Submitting will create a user account for the student and send them their login credentials via email.
             </v-alert>
 
             <v-alert v-if="paymentMode === 'online'" type="info" variant="tonal" class="mt-4" density="compact">

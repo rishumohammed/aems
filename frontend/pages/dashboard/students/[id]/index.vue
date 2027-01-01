@@ -54,7 +54,7 @@
               :invoices="invoices" 
               :loading="loadingInvoices"
               :student-id="id"
-              :courses="courses"
+              :courses="enrollments"
               @refresh="fetchInvoices"
             />
           </v-window-item>
