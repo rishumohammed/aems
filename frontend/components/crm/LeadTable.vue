@@ -22,12 +22,17 @@
         </div>
       </template>
 
-      <!-- Source Column -->
-      <template v-slot:item.source="{ item }">
-        <Badge :color="getSourceColor(item.source)">
-          <v-icon start size="12" class="mr-1">{{ getSourceIcon(item.source) }}</v-icon>
-          {{ item.source }}
-        </Badge>
+      <!-- College / Company Column -->
+      <template v-slot:item.college_name="{ item }">
+        <span
+          v-if="item.college_name"
+          class="text-body-2 font-weight-medium text-truncate d-inline-block"
+          style="max-width: 180px;"
+          :title="item.college_name"
+        >
+          {{ item.college_name }}
+        </span>
+        <span v-else class="text-caption text-grey">—</span>
       </template>
 
       <!-- Status Column -->
@@ -110,7 +115,7 @@ defineEmits(['view', 'delete']);
 
 const headers: any[] = [
   { title: 'Lead Name', key: 'name', align: 'start' },
-  { title: 'Source', key: 'source', align: 'start' },
+  { title: 'College / Company', key: 'college_name', align: 'start' },
   { title: 'Status', key: 'status', align: 'start' },
   { title: 'Assigned To', key: 'agent_name', align: 'start' },
   { title: 'Course', key: 'course_interest_name', align: 'start' },

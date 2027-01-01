@@ -9,44 +9,51 @@ export const CRMController = {
       const { status, source, assigned_to, search, page = 1, limit = 20 } = req.query;
       const offset = (page - 1) * limit;
 
-      let query = `
-        SELECT l.*, u.name as agent_name
-        FROM leads l
-        LEFT JOIN users u ON l.assigned_to = u.id
-        WHERE 1=1
-      `;
+      const conditions = ['1=1'];
       const params = [];
 
       if (status) {
-        query += ' AND l.status = ?';
+        conditions.push('l.status = ?');
         params.push(status);
+      } else {
+        // Exclude converted leads from the default Leads list (they are managed under Students)
+        conditions.push("l.status != 'converted'");
       }
       if (source) {
-        query += ' AND l.source = ?';
+        conditions.push('l.source = ?');
         params.push(source);
       }
       if (assigned_to) {
-        query += ' AND l.assigned_to = ?';
+        conditions.push('l.assigned_to = ?');
         params.push(assigned_to);
       } else if (req.user.role === 'crm_agent') {
         // Agents only see their own leads unless filtered otherwise
-        query += ' AND l.assigned_to = ?';
+        conditions.push('l.assigned_to = ?');
         params.push(req.user.id);
       }
 
       if (search) {
-        query += ' AND (l.name LIKE ? OR l.email LIKE ? OR l.phone LIKE ?)';
+        conditions.push('(l.name LIKE ? OR l.email LIKE ? OR l.phone LIKE ?)');
         const searchVal = `%${search}%`;
         params.push(searchVal, searchVal, searchVal);
       }
 
-      query += ' ORDER BY l.created_at DESC LIMIT ? OFFSET ?';
+      const whereClause = 'WHERE ' + conditions.join(' AND ');
+      const countParams = [...params];
+
+      const query = `
+        SELECT l.*, u.name as agent_name
+        FROM leads l
+        LEFT JOIN users u ON l.assigned_to = u.id
+        ${whereClause}
+        ORDER BY l.created_at DESC LIMIT ? OFFSET ?
+      `;
       params.push(parseInt(limit), offset);
 
       const [leads] = await pool.query(query, params);
       
-      // Get total count for pagination
-      const [total] = await pool.query('SELECT COUNT(*) as count FROM leads WHERE 1=1' + (assigned_to ? ' AND assigned_to = ?' : ''), assigned_to ? [assigned_to] : []);
+      // Get total count for pagination using the same filters
+      const [total] = await pool.query(`SELECT COUNT(*) as count FROM leads l ${whereClause}`, countParams);
 
       // Get all courses to map names
       const [allCourses] = await pool.query('SELECT id, title FROM courses');

@@ -355,7 +355,7 @@ const newLead = ref({
 
 const errors = ref<any>({});
 
-const statusOptions = ['open', 'called', 'interested', 'not_interested', 'rejected', 'converted'];
+const statusOptions = ['open', 'called', 'interested', 'not_interested', 'rejected'];
 const sourceOptions = ['website', 'website_registration', 'whatsapp', 'manual'];
 
 const statsCards = computed(() => [
@@ -371,7 +371,6 @@ const kanbanColumns = ref<KanbanColumn[]>([
   { id: 'interested', title: 'Interested', color: 'purple', leads: [] },
   { id: 'not_interested', title: 'Not Interested', color: 'orange', leads: [] },
   { id: 'rejected', title: 'Rejected', color: 'red', leads: [] },
-  { id: 'converted', title: 'Converted', color: 'green', leads: [] },
 ]);
 
 const fetchData = async () => {
