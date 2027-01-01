@@ -328,6 +328,11 @@
             <EmailTemplatesTab />
           </div>
 
+          <!-- Database Backup Tab -->
+          <div v-if="activeTab[0] === 'backup'" class="fade-in">
+            <DatabaseBackupTab />
+          </div>
+
           <!-- Contact Info Tab -->
           <div v-if="activeTab[0] === 'contact'" class="fade-in">
             <h2 class="text-h6 font-weight-bold mb-6">Contact Information</h2>
@@ -768,7 +773,7 @@
             </v-card>
           </div>
 
-          <div class="d-flex justify-end gap-3 mt-12 pt-6 border-t" v-if="activeTab[0] !== 'social' && activeTab[0] !== 'currencies' && activeTab[0] !== 'homepage' && activeTab[0] !== 'email_templates'">
+          <div class="d-flex justify-end gap-3 mt-12 pt-6 border-t" v-if="activeTab[0] !== 'social' && activeTab[0] !== 'currencies' && activeTab[0] !== 'homepage' && activeTab[0] !== 'email_templates' && activeTab[0] !== 'backup'">
             <AppButton variant="g" size="lg" icon="mdi-refresh" @click="fetchData">
               Reset Changes
             </AppButton>
@@ -793,6 +798,7 @@ import { useApi } from '@/composables/useApi';
 import SocialPlatformsTab from '@/components/admin/settings/SocialPlatformsTab.vue';
 import CurrenciesTab from '@/components/admin/settings/CurrenciesTab.vue';
 import EmailTemplatesTab from '@/components/admin/settings/EmailTemplatesTab.vue';
+import DatabaseBackupTab from '@/components/admin/settings/DatabaseBackupTab.vue';
 
 definePageMeta({
   layout: 'dashboard',
@@ -833,6 +839,7 @@ const tabs = [
   { label: 'Social Platforms', value: 'social', icon: 'mdi-account-group-outline' },
   { label: 'Currencies', value: 'currencies', icon: 'mdi-currency-usd' },
   { label: 'Marketing', value: 'marketing', icon: 'mdi-bullhorn-outline' },
+  { label: 'Database Backup', value: 'backup', icon: 'mdi-database-export-outline' },
 ];
 
 const testRecipientEmail = ref('');
